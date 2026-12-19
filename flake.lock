@@ -1,0 +1,26 @@
+{
+  "nodes": {
+    "root": {
+      "inputs": {
+        "trip": "trip"
+      }
+    },
+    "trip": {
+      "locked": {
+        "lastModified": 1797706181,
+        "narHash": "sha256-xh1A1H2W5paaf4HZDx3Jx0bIGNQSxIU8+Z4SU+zbxOM=",
+        "owner": "AFnRFCb7",
+        "repo": "b2cf6681-1053-47b6-9ce8-de4971204a38",
+        "rev": "c67333cde48f2374c63f9ae72100f1b08d7ecdeb",
+        "type": "github"
+      },
+      "original": {
+        "owner": "AFnRFCb7",
+        "repo": "b2cf6681-1053-47b6-9ce8-de4971204a38",
+        "type": "github"
+      }
+    }
+  },
+  "root": "root",
+  "version": 7
+}
