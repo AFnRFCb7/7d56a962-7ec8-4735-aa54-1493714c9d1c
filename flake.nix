@@ -17,45 +17,40 @@
                                                         {
                                                             outputs =
                                                                 {
-                                                                    use =
-                                                                        identifier :
-                                                                            pkgs.writeShellApplication
-                                                                                {
-                                                                                    name = "failure" ;
-                                                                                    runtimeEnv =
-                                                                                        {
-                                                                                            EXIT_CODE = builtins.toString config.failure.configuration.exit-code ;
-                                                                                            IDENTIFIER =
-                                                                                                let
-                                                                                                    eval = builtins.tryEval ( builtins.toJSON identifier ) ;
-                                                                                                    in
-                                                                                                        if eval.success then eval.value
-                                                                                                        else config.trip.outputs.use 8561975684114675 ;
-                                                                                        } ;
-                                                                                    runtimeInputs = [ pkgs.coreutils pkgs.jq ] ;
-                                                                                    text =
-                                                                                        ''
-                                                                                            readonly EXIT_CODE IDENTIFIER
-                                                                                            if [[ -t 0 ]]
-                                                                                            then
-                                                                                                jq --null-input --argjson IDENTIFIER "$IDENTIFIER" --args --sort-keys '{ "arguments" : $ARGS.positional , "identifier" : $IDENTIFIER }' "$@" >&2
-                                                                                            else
-                                                                                                jq --args --raw-input --argjson IDENTIFIER "$IDENTIFIER" --slurp --sort-keys '{ "arguments" : $ARGS.positional , "identifier" : $IDENTIFIER , "standard-input" : . }' "$@" >&2
-                                                                                            fi
-                                                                                            exit "$EXIT_CODE"
-                                                                                        '' ;
-                                                                                } ;
+                                                                    execute =
+                                                                        pkgs.writeShellApplication
+                                                                            {
+                                                                                name = "failure" ;
+                                                                                runtimeEnv =
+                                                                                    {
+                                                                                        EXIT_CODE = builtins.toString config.failure.configuration.exit-code ;
+                                                                                        MESSAGE = config.trip.outputs.execute { message = 4117844356328931 ; object = builtins.toJSON config.failure.configuration.message ; } ;
+                                                                                    } ;
+                                                                                runtimeInputs = [ pkgs.coreutils pkgs.jq ] ;
+                                                                                text =
+                                                                                    ''
+                                                                                        readonly EXIT_CODE MESSAGE
+                                                                                        if [[ -t 0 ]]
+                                                                                        then
+                                                                                            jq --null-input --arg MESSAGE "$MESSAGE" --args --sort-keys '{ "arguments" : $ARGS.positional , "message" : $MESSAGE }' "$@" >&2
+                                                                                        else
+                                                                                            jq --args --raw-input --argjson MESSAGE "$MESSAGE" --slurp --sort-keys '{ "arguments" : $ARGS.positional , "message" : $MESSAGE , "standard-input" : . }' "$@" >&2
+                                                                                        fi
+                                                                                        exit "$EXIT_CODE"
+                                                                                    '' ;
+                                                                            } ;
                                                                 } ;
                                                         } ;
                                                     options.failure =
                                                         {
                                                             configuration =
                                                                 {
-                                                                    exit-code = lib.mkOption { default = 148 ; type = lib.types.ints.between 1 255 ; } ;
+                                                                    exit-code = lib.mkOption { type = lib.types.ints.between 1 255 ; } ;
+                                                                    message = lib.mkOption { type = lib.types.anything ; } ;
                                                                 } ;
                                                             outputs =
                                                                 {
-                                                                    use = lib.mkOption { readOnly = true ; type = lib.types.functionTo lib.types.package ; } ;
+                                                                    execute = lib.mkOption { readOnly = true ; type = lib.types.package ; } ;
                                                                 } ;
                                                         } ;
                                                 } ;
@@ -75,17 +70,25 @@
                                                                             config.failure.outputs.check
                                                                                 {
                                                                                     arguments = [ "6156793772648555" 8289863541557488 ] ;
-                                                                                    identifier = 7686913816728117 ;
-                                                                                    standard-error = { arguments = [ "6156793772648555" "8289863541557488" ] ; identifier = 7686913816728117 ; standard-input = "8448571684347679" ; } ;
+                                                                                    exit-code = 113 ;
+                                                                                    message = 1993861679386289 ;
+                                                                                    standard-error = { arguments = [ "6156793772648555" "8289863541557488" ] ; message = 1993861679386289 ; standard-input = "8448571684347679" ; } ;
                                                                                     standard-input = 8448571684347679 ;
                                                                                 } ;
-                                                                        name = "if the identifier is a valid jsonable nix expression the error message will help us pinpoint exactly where things went wrong" ;
+                                                                        description =
+                                                                            ''
+                                                                                if the message is a valid jsonable nix expression the error message will help us pinpoint exactly where things went wrong
+                                                                                i recommend that message the contain a unique identifier  - like a unique long integer.
+                                                                                when the user encounters a failure containing the identifier the user can grep for that unique random long integer.
+                                                                                i also recommend that the message contain all useful jsonable diagnostic data.
+                                                                            '' ;
+                                                                        enable = true ;
                                                                     }
                                                                 ] ;
                                                             outputs =
                                                                 {
                                                                     check =
-                                                                        { arguments , identifier , standard-error , standard-input } @check-arguments :
+                                                                        { arguments , exit-code , message , standard-error , standard-input } @check-arguments :
                                                                             pkgs.testers.runNixOSTest
                                                                                 {
                                                                                     name = "check" ;
@@ -108,7 +111,7 @@
                                                                                                                             STANDARD_ERROR_FILE = builtins.toFile "standard-error" ( builtins.toJSON standard-error ) ;
                                                                                                                             STATUS = builtins.toString config.failure.configuration.exit-code ;
                                                                                                                         } ;
-                                                                                                                    runtimeInputs = [ ( config.failure.outputs.use identifier ) pkgs.coreutils pkgs.diffutils pkgs.jq ] ;
+                                                                                                                    runtimeInputs = [ config.failure.outputs.execute pkgs.coreutils pkgs.diffutils pkgs.jq ] ;
                                                                                                                     text =
                                                                                                                         ''
                                                                                                                             readonly ARGUMENTS_FILE CHECK_DIRECTORY STANDARD_INPUT_FILE STANDARD_ERROR_FILE STATUS
@@ -140,7 +143,20 @@
                                                                                                                 }
                                                                                                         )
                                                                                                     ] ;
-                                                                                                imports = [ base ( trip.lib { input = input ; output = output ; } ) ] ;
+                                                                                                imports =
+                                                                                                    [
+                                                                                                        base ( trip.lib { input = input ; output = output ; } )
+                                                                                                        (
+                                                                                                            { ... } :
+                                                                                                                {
+                                                                                                                    config.failure.configuration =
+                                                                                                                        {
+                                                                                                                            exit-code = exit-code ;
+                                                                                                                            message = message ;
+                                                                                                                        } ;
+                                                                                                                }
+                                                                                                        )
+                                                                                                    ] ;
                                                                                     } ;
                                                                                     testScript =
                                                                                         ''
@@ -162,8 +178,9 @@
                                                                                         {
                                                                                             options =
                                                                                                 {
-                                                                                                    name = lib.mkOption { type = lib.types.str ; } ;
                                                                                                     check = lib.mkOption { type = lib.types.package ; } ;
+                                                                                                    description = lib.mkOption { type = lib.types.str ; } ;
+                                                                                                    enable = lib.mkOption { type = lib.types.bool ; } ;
                                                                                                 } ;
                                                                                         } ;
                                                                                     in lib.types.listOf type ;

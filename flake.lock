@@ -7,11 +7,11 @@
     },
     "trip": {
       "locked": {
-        "lastModified": 1797706181,
-        "narHash": "sha256-xh1A1H2W5paaf4HZDx3Jx0bIGNQSxIU8+Z4SU+zbxOM=",
+        "lastModified": 1797780443,
+        "narHash": "sha256-EMO43BIuKBmUCX+ysZCgdrpF+vCs36+IWLBN6c/SEEw=",
         "owner": "AFnRFCb7",
         "repo": "b2cf6681-1053-47b6-9ce8-de4971204a38",
-        "rev": "c67333cde48f2374c63f9ae72100f1b08d7ecdeb",
+        "rev": "bfe1cd55582bd67811ae0ca7ff9a51abf0ace942",
         "type": "github"
       },
       "original": {
