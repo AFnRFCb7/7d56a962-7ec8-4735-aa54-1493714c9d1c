@@ -69,12 +69,23 @@
                                                                         check =
                                                                             config.failure.outputs.check
                                                                                 {
-                                                                                    arguments = [ "6156793772648555" "8289863541557488" ] ;
+                                                                                    arguments = [ "6156793772648555" 8289863541557488 ] ;
                                                                                     identifier = 7686913816728117 ;
                                                                                     standard-error = { arguments = [ "6156793772648555" "8289863541557488" ] ; identifier = 7686913816728117 ; standard-input = "8448571684347679" ; } ;
                                                                                     standard-input = 8448571684347679 ;
                                                                                 } ;
-                                                                        name = "easy" ;
+                                                                        name = "easy diagnostic" ;
+                                                                    }
+                                                                    {
+                                                                        check =
+                                                                            config.failure.outputs.check
+                                                                                {
+                                                                                    arguments = [ "7261756337342231" 7152776492376269 ] ;
+                                                                                    identifier = 7686913816728117 ;
+                                                                                    standard-error = { arguments = [ "7261756337342231" "7152776492376269" ] ; identifier = 7686913816728117 ; standard-input = "8448571684347679" ; } ;
+                                                                                    standard-input = 8448571684347679 ;
+                                                                                } ;
+                                                                        name = "difficult diagnostic" ;
                                                                     }
                                                                 ] ;
                                                             outputs =
