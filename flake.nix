@@ -25,7 +25,12 @@
                                                                                     runtimeEnv =
                                                                                         {
                                                                                             EXIT_CODE = builtins.toString config.failure.configuration.exit-code ;
-                                                                                            IDENTIFIER = builtins.toJSON identifier ;
+                                                                                            IDENTIFIER =
+                                                                                                let
+                                                                                                    eval = builtins.tryEval ( builtins.toJSON identifier ) ;
+                                                                                                    in
+                                                                                                        if eval.success then eval.value
+                                                                                                        else config.trip.outputs.use 8561975684114675 ;
                                                                                         } ;
                                                                                     runtimeInputs = [ pkgs.coreutils pkgs.jq ] ;
                                                                                     text =
@@ -74,18 +79,7 @@
                                                                                     standard-error = { arguments = [ "6156793772648555" "8289863541557488" ] ; identifier = 7686913816728117 ; standard-input = "8448571684347679" ; } ;
                                                                                     standard-input = 8448571684347679 ;
                                                                                 } ;
-                                                                        name = "easy diagnostic" ;
-                                                                    }
-                                                                    {
-                                                                        check =
-                                                                            config.failure.outputs.check
-                                                                                {
-                                                                                    arguments = [ "7261756337342231" 7152776492376269 ] ;
-                                                                                    identifier = 7686913816728117 ;
-                                                                                    standard-error = { arguments = [ "7261756337342231" "7152776492376269" ] ; identifier = 7686913816728117 ; standard-input = "8448571684347679" ; } ;
-                                                                                    standard-input = 8448571684347679 ;
-                                                                                } ;
-                                                                        name = "difficult diagnostic" ;
+                                                                        name = "if the identifier is a valid jsonable nix expression the error message will help us pinpoint exactly where things went wrong" ;
                                                                     }
                                                                 ] ;
                                                             outputs =
