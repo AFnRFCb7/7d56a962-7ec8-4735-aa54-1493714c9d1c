@@ -6,116 +6,25 @@
             {
                 lib =
                     let
-                        implementation =
-                            { config , lib , pkgs , ... } :
-                                {
-                                    config.outputs.execute =
-                                        pkgs.writeShellApplication
-                                            {
-                                                name = "failure" ;
-                                                runtimeEnv =
-                                                    {
-                                                        EXIT_CODE = builtins.toString config.configuration.exit-code ;
-                                                    } ;
-                                                runtimeInputs = [ pkgs.coreutils pkgs.jq ] ;
-                                                text =
-                                                    ''
-                                                        readonly EXIT_CODE
-                                                        if [[ -e /dev/fd/0 ]]
-                                                        then
-                                                            jq --args --raw-input --slurp --sort-keys '{ "arguments" : $ARGS.positional , "standard-input" : . }' "$@" >&2
-                                                        else
-                                                            jq --null-input --args --sort-keys '{ "arguments" : $ARGS.positional }' "$@" >&2
-                                                        fi
-                                                        exit "$EXIT_CODE"
-                                                    '' ;
-                                            } ;
-                                    key = "3978893115954812" ;
-                                    options =
-                                        {
-                                            configuration =
-                                                {
-                                                    exit-code = lib.mkOption { default = 187 ; type = lib.types.ints.between 1 255 ; } ;
-                                                } ;
-                                            outputs =
-                                                {
-                                                    execute = lib.mkOption { readOnly = true ; type = lib.types.package ; } ;
-                                                } ;
-                                        } ;
-                                } ;
                         check =
-                            { config , lib , pkgs , ... } :
+                            { config , lib , options , pkgs , ... } :
                                 {
                                     config.check.output =
-                                        pkgs.testers.runNixOSTest
+                                        config.check.configuration.runNixOSTest
                                             {
                                                 name = "check" ;
                                                 nodes.local =
                                                     let
-                                                        configuration_ = config.configuration ;
-                                                        configuration__ = config.check.configuration ;
+                                                        failure = config.internal.execute config.check.configuration ;
                                                         in
                                                             { config , ... } :
                                                                 {
-                                                                    config =
-                                                                        {
-                                                                            configuration = configuration_ ;
-                                                                            environment.systemPackages =
-                                                                                [
-                                                                                    (
-                                                                                        pkgs.writeShellApplication
-                                                                                            {
-                                                                                                name = "execute" ;
-                                                                                                runtimeEnv =
-                                                                                                    {
-                                                                                                        ARGUMENTS_FILE = builtins.toFile "arguments" ( builtins.toJSON configuration__.arguments ) ;
-                                                                                                        CHECK_DIRECTORY = "/build/3334782112764148/failure" ;
-                                                                                                        STANDARD_INPUT_FILE =
-                                                                                                            if builtins.typeOf configuration__.standard-input == "null" then ""
-                                                                                                            else builtins.toFile "standard-input" ( builtins.toString configuration__.standard-input ) ;
-                                                                                                        STANDARD_ERROR_FILE = builtins.toFile "standard-error" ( builtins.toString configuration__.standard-error ) ;
-                                                                                                        STATUS = builtins.toString configuration_.exit-code ;
-                                                                                                    } ;
-                                                                                                runtimeInputs = [ config.outputs.execute pkgs.coreutils pkgs.diffutils pkgs.jq ] ;
-                                                                                                text =
-                                                                                                    ''
-                                                                                                        readonly ARGUMENTS_FILE CHECK_DIRECTORY STANDARD_INPUT_FILE STANDARD_ERROR_FILE STATUS
-                                                                                                        mkdir --parents "$CHECK_DIRECTORY/expected"
-                                                                                                        jq --sort-keys '.' "$STANDARD_ERROR_FILE" > "$CHECK_DIRECTORY/expected/standard-error"
-                                                                                                        touch "$CHECK_DIRECTORY/expected/standard-output"
-                                                                                                        echo "$STATUS" > "$CHECK_DIRECTORY/expected/status"
-                                                                                                        mkdir --parents "$CHECK_DIRECTORY/observed"
-                                                                                                        mapfile -t ARGUMENTS < <( jq --raw-output '.[] | tostring' "$ARGUMENTS_FILE" )
-                                                                                                        readonly ARGUMENTS
-                                                                                                        if [[ -n "$STANDARD_INPUT_FILE" ]]
-                                                                                                        then
-                                                                                                            if failure "${ "$" }{ARGUMENTS[@]}" < "$STANDARD_INPUT_FILE" > "$CHECK_DIRECTORY/observed/standard-output" 2> "$CHECK_DIRECTORY/observed/standard-error"
-                                                                                                            then
-                                                                                                                echo "$?" > "$CHECK_DIRECTORY/observed/status"
-                                                                                                            else
-                                                                                                                echo "$?" > "$CHECK_DIRECTORY/observed/status"
-                                                                                                            fi
-                                                                                                        else
-                                                                                                            exec 0<&-
-                                                                                                            if failure "${ "$" }{ARGUMENTS[@]}" > "$CHECK_DIRECTORY/observed/standard-output" 2> "$CHECK_DIRECTORY/observed/standard-error"
-                                                                                                            then
-                                                                                                                echo "$?" > "$CHECK_DIRECTORY/observed/status"
-                                                                                                            else
-                                                                                                                echo "$?" > "$CHECK_DIRECTORY/observed/status"
-                                                                                                            fi
-                                                                                                        fi
-                                                                                                        diff --recursive --unified "$CHECK_DIRECTORY/expected" "$CHECK_DIRECTORY/observed"
-                                                                                                    '' ;
-                                                                                            }
-                                                                                    )
-                                                                                ] ;
-                                                                        } ;
-                                                                    imports = [ implementation check ] ;
+                                                                    config.environment.systemPackages = [ failure ] ;
                                                                 } ;
                                                 testScript =
                                                     ''
                                                         local.wait_for_unit("multi-user.target")
-                                                        local.succeed("execute")
+                                                        local.fail("failure")
                                                     '' ;
                                         } ;
                                     key = "6411564753423742" ;
@@ -124,6 +33,8 @@
                                             configuration =
                                                 {
                                                     arguments = lib.mkOption { default = [ ] ; type = lib.types.listOf lib.types.str ; } ;
+                                                    runNixOSTest = lib.mkOption { default = pkgs.testers.runNixOSTest ; type = lib.types.functionTo lib.types.package ; } ;
+                                                    packages = builtins.mapAttrs ( name : value : lib.mkOption { default = null ; type = lib.types.nullOr lib.types.package ; } ) options.configuration.packages ;
                                                     standard-error = lib.mkOption { type = lib.types.str ; } ;
                                                     standard-input = lib.mkOption { default = null ; type = lib.types.nullOr lib.types.str ; } ;
                                                 } ;
@@ -213,6 +124,133 @@
                                                                 } ;
                                                             in lib.types.listOf type ;
                                             } ;
+                                } ;
+                        implementation =
+                            { config , lib , options , pkgs , ... } :
+                                {
+                                    config =
+                                        {
+                                            internal =
+                                                {
+                                                     execute =
+                                                        check-configuration :
+                                                            pkgs.writeShellApplication
+                                                                {
+                                                                    name = "failure" ;
+                                                                    runtimeEnv =
+                                                                        {
+                                                                            ARGUMENTS_FILE = if check-configuration == null then "" else builtins.toFile "arguments" ( builtins.toJSON check-configuration.arguments ) ;
+                                                                            EXIT_CODE = builtins.toString config.configuration.exit-code ;
+                                                                            IS_CHECK = if check-configuration == null then "false" else "true" ;
+                                                                            IS_PRESENT = if check-configuration == null then "" else if check-configuration.standard-input == null then "false" else "true" ;
+                                                                            STANDARD_ERROR_FILE = if check-configuration == null then "" else builtins.toFile "standard-error" check-configuration.standard-error ;
+                                                                            STANDARD_INPUT_FILE = if check-configuration == null then "" else if check-configuration.standard-input == null then "" else builtins.toFile "standard-input" check-configuration.standard-input ;
+                                                                        } ;
+                                                                    runtimeInputs =
+                                                                        [
+                                                                            ( if check-configuration == null || check-configuration.packages.coreutils == null then config.configuration.packages.coreutils else check-configuration.packages.coreutils )
+                                                                            ( if check-configuration == null || check-configuration.packages.jq == null then config.configuration.packages.jq else check-configuration.packages.jq )
+                                                                            (
+                                                                                pkgs.writeShellApplication
+                                                                                    {
+                                                                                        name = "check" ;
+                                                                                        runtimeEnv =
+                                                                                            {
+                                                                                                EXIT_CODE = builtins.toString config.configuration.exit-code ;
+                                                                                                IS_CHECK = if check-configuration == null then "false" else "true" ;
+                                                                                            } ;
+                                                                                        runtimeInputs =
+                                                                                            [
+                                                                                                ( if check-configuration == null || check-configuration.packages.coreutils == null then config.configuration.packages.coreutils else check-configuration.packages.coreutils )
+                                                                                                ( if check-configuration == null || check-configuration.packages.jq == null then config.configuration.packages.jq else check-configuration.packages.jq )
+                                                                                            ] ;
+                                                                                        text =
+                                                                                            ''
+                                                                                                readonly EXIT_CODE IS_CHECK
+                                                                                                CODE="$1"
+                                                                                                MONIKER="$2"
+                                                                                                EXPECTED_FILE="$3"
+                                                                                                OBSERVED="$4"
+                                                                                                IS_PRESENT="$5"
+                                                                                                readonly CODE EXIT_CODE EXPECTED_FILE MONIKER OBSERVED IS_PRESENT
+                                                                                                if [[ "$IS_CHECK" == true ]]
+                                                                                                then
+                                                                                                    if [[ "$IS_PRESENT" == true ]]
+                                                                                                    then
+                                                                                                        if [[ -n "$EXPECTED_FILE" ]]
+                                                                                                        then
+                                                                                                            EXPECTED="$( jq --sort-keys '.' "$EXPECTED_FILE" )" || exit "$EXIT_CODE"
+                                                                                                            readonly EXPECTED
+                                                                                                            if [[ "$EXPECTED" != "$OBSERVED" ]]
+                                                                                                            then
+                                                                                                                printf '%s: %s:  expected %s but observed %s\n' "$CODE" "$MONIKER" "$EXPECTED" "$OBSERVED" >&2
+                                                                                                                exit "$EXIT_CODE"
+                                                                                                            fi
+                                                                                                        else
+                                                                                                            printf '%s: %s: inconsistent check configuration: output is marked present, but no expected value was configured.\n' "$CODE" "$MONIKER" >&2
+                                                                                                            exit "$EXIT_CODE"
+                                                                                                        fi
+                                                                                                    else
+                                                                                                        if [[ -n "$EXPECTED_FILE" ]]
+                                                                                                        then
+                                                                                                            printf '%s: %s: not expected but observed %s\n' "$CODE" "$MONIKER" "$OBSERVED" >&2
+                                                                                                            exit "$EXIT_CODE"
+                                                                                                        elif [[ -n "$OBSERVED" ]]
+                                                                                                        then
+                                                                                                            printf '%s: %s: not expected and not expected file provided but observed %s\n' "$CODE" "$MONIKER" "$OBSERVED" >&2
+                                                                                                            exit "$EXIT_CODE"
+                                                                                                        fi
+                                                                                                    fi
+                                                                                                fi
+                                                                                            '' ;
+                                                                                    }
+                                                                            )
+                                                                        ] ;
+                                                                    text =
+                                                                        ''
+                                                                            readonly ARGUMENTS_FILE EXIT_CODE IS_CHECK IS_PRESENT STANDARD_ERROR_FILE STANDARD_INPUT_FILE
+                                                                            OBSERVED_ARGUMENTS="$( jq --null-input --args --sort-keys '$ARGS.positional' "$0" )" || exit 119
+                                                                            readonly OBSERVED_ARGUMENTS
+                                                                            check 5627494193748831 ARGUMENTS "$ARGUMENTS_FILE" "$OBSERVED_ARGUMENTS" true
+                                                                            if [[ -e /dev/fd/0 ]]
+                                                                            then
+                                                                                OBSERVED_STANDARD_INPUT="$( cat )" || exit 155
+                                                                                readonly OBSERVED_STANDARD_INPUT
+                                                                                check 3748387583555873 STANDARD_INPUT "$STANDARD_INPUT_FILE" "$OBSERVED_STANDARD_INPUT" "$IS_PRESENT"
+                                                                                OBSERVED_STANDARD_ERROR="$( jq --args --raw-input --slurp --sort-keys '{ "arguments" : $ARGS.positional , "standard-input" : . }' "$@" <<< "$OBSERVED_STANDARD_INPUT" )" || exit 115
+                                                                                readonly OBSERVED_STANDARD_ERROR
+                                                                                check 9775498835466365 STANDARD_ERROR "$STANDARD_ERROR_FILE" "$OBSERVED_STANDARD_ERROR" true
+                                                                            else
+                                                                                OBSERVED_STANDARD_ERROR="$( jq --null-input --args --sort-keys '{ "arguments" : $ARGS.positional }' "$@" )" || exit 118
+                                                                                readonly OBSERVED_STANDARD_ERROR
+                                                                                check 4526736673177669 STANDARD_INPUT "$STANDARD_INPUT_FILE" "" "$IS_PRESENT"
+                                                                                check 4577419199174818 STANDARD_ERROR "$STANDARD_ERROR_FILE" "$OBSERVED_STANDARD_ERROR" true
+                                                                            fi
+                                                                            printf '%s\n' "$OBSERVED_STANDARD_ERROR" >&2
+                                                                            exit "$EXIT_CODE"
+                                                                        '' ;
+                                                                } ;
+                                                } ;
+                                            outputs = builtins.mapAttrs ( name : value : value null ) config.internal ;
+                                        } ;
+                                    key = "3978893115954812" ;
+                                    options =
+                                        {
+                                            configuration =
+                                                {
+                                                    exit-code = lib.mkOption { default = 187 ; type = lib.types.ints.between 1 255 ; } ;
+                                                    packages =
+                                                        {
+                                                            coreutils = lib.mkOption { default = pkgs.coreutils ; type = lib.types.package ; } ;
+                                                            jq = lib.mkOption { default = pkgs.jq ; type = lib.types.package ; } ;
+                                                        } ;
+                                                } ;
+                                            internal = builtins.mapAttrs ( name : value : ( builtins.removeAttrs value [ "default" ] ) // { readOnly = true ; type = lib.types.functionTo value.type ; } ) options.outputs ;
+                                            outputs =
+                                                {
+                                                    execute = lib.mkOption { readOnly = true ; type = lib.types.package ; } ;
+                                                } ;
+                                        } ;
                                 } ;
                         in
                             {
