@@ -25,6 +25,7 @@
                                                     ''
                                                         local.wait_for_unit("multi-user.target")
                                                         local.fail("failure")
+                                                        local.succeed("if test -e /build/flag ; then cat /build/flag ; fi")
                                                         local.succeed("test ! -e /build/flag")
                                                     '' ;
                                         } ;
