@@ -50,7 +50,27 @@
                                                                                             standard-input = lib.mkOption { default = null ; type = lib.types.nullOr lib.types.str ; } ;
                                                                                         } ;
                                                                                 } ;
-                                                                        in lib.types.listOf type ;
+                                                                        in
+                                                                            lib.types.addCheck
+                                                                                ( lib.types.listOf type )
+                                                                                (
+                                                                                    invocations :
+                                                                                        builtins.length invocations ==
+                                                                                            builtins.length
+                                                                                                (
+                                                                                                    lib.unique
+                                                                                                        (
+                                                                                                            builtins.map
+                                                                                                                (
+                                                                                                                    invocation :
+                                                                                                                        {
+                                                                                                                            inherit ( invocation ) arguments standard-input ;
+                                                                                                                        }
+                                                                                                                )
+                                                                                                                invocations
+                                                                                                        )
+                                                                                                )
+                                                                                ) ;
                                                             } ;
                                                     runNixOSTest = lib.mkOption { default = pkgs.testers.runNixOSTest ; type = lib.types.functionTo lib.types.package ; } ;
                                                     packages = builtins.mapAttrs ( name : value : lib.mkOption { default = null ; type = lib.types.nullOr lib.types.package ; } ) options.configuration.packages ;
