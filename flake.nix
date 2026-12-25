@@ -25,6 +25,7 @@
                                                     ''
                                                         local.wait_for_unit("multi-user.target")
                                                         local.fail("failure")
+                                                        local.succeed("test ! -e /build/flag")
                                                     '' ;
                                         } ;
                                     key = "6411564753423742" ;
@@ -33,6 +34,7 @@
                                             configuration =
                                                 {
                                                     arguments = lib.mkOption { default = [ ] ; type = lib.types.listOf lib.types.str ; } ;
+                                                    flag = lib.mkOption { default = "/build/flag" ; type = lib.types.str ; } ;
                                                     runNixOSTest = lib.mkOption { default = pkgs.testers.runNixOSTest ; type = lib.types.functionTo lib.types.package ; } ;
                                                     packages = builtins.mapAttrs ( name : value : lib.mkOption { default = null ; type = lib.types.nullOr lib.types.package ; } ) options.configuration.packages ;
                                                     standard-error = lib.mkOption { type = lib.types.str ; } ;
@@ -156,7 +158,7 @@
                                                                                         name = "check" ;
                                                                                         runtimeEnv =
                                                                                             {
-                                                                                                EXIT_CODE = builtins.toString config.configuration.exit-code ;
+                                                                                                FLAG = if check-configuration == null then "" else check-configuration.flag ;
                                                                                                 IS_CHECK = if check-configuration == null then "false" else "true" ;
                                                                                             } ;
                                                                                         runtimeInputs =
@@ -166,39 +168,40 @@
                                                                                             ] ;
                                                                                         text =
                                                                                             ''
-                                                                                                readonly EXIT_CODE IS_CHECK
+                                                                                                readonly FLAG IS_CHECK
                                                                                                 CODE="$1"
                                                                                                 MONIKER="$2"
                                                                                                 EXPECTED_FILE="$3"
                                                                                                 OBSERVED="$4"
                                                                                                 IS_PRESENT="$5"
-                                                                                                readonly CODE EXIT_CODE EXPECTED_FILE MONIKER OBSERVED IS_PRESENT
+                                                                                                readonly CODE EXPECTED_FILE MONIKER OBSERVED IS_PRESENT
+                                                                                                trip ( ) {
+                                                                                                    TRIP="$1"
+                                                                                                    printf '%s : %s %s %s %s %s' "$CODE" "$TRIP" "$MONIKER" "$EXPECTED_FILE" "$OBSERVED" "$IS_PRESENT" > "$FLAG"
+                                                                                                    exit 0
+                                                                                                }
                                                                                                 if [[ "$IS_CHECK" == true ]]
                                                                                                 then
                                                                                                     if [[ "$IS_PRESENT" == true ]]
                                                                                                     then
                                                                                                         if [[ -n "$EXPECTED_FILE" ]]
                                                                                                         then
-                                                                                                            EXPECTED="$( jq --sort-keys '.' "$EXPECTED_FILE" )" || exit "$EXIT_CODE"
+                                                                                                            EXPECTED="$( jq --sort-keys '.' "$EXPECTED_FILE" )" || trip 7811551691868251
                                                                                                             readonly EXPECTED
                                                                                                             if [[ "$EXPECTED" != "$OBSERVED" ]]
                                                                                                             then
-                                                                                                                printf '%s: %s:  expected %s but observed %s\n' "$CODE" "$MONIKER" "$EXPECTED" "$OBSERVED" >&2
-                                                                                                                exit "$EXIT_CODE"
+                                                                                                                printf '%s: %s:  expected %s but observed %s\n' "$CODE" "$MONIKER" "$EXPECTED" "$OBSERVED" > "$FLAG"
                                                                                                             fi
                                                                                                         else
-                                                                                                            printf '%s: %s: inconsistent check configuration: output is marked present, but no expected value was configured.\n' "$CODE" "$MONIKER" >&2
-                                                                                                            exit "$EXIT_CODE"
+                                                                                                            printf '%s: %s: inconsistent check configuration: output is marked present, but no expected value was configured.\n' "$CODE" "$MONIKER"  > "$FLAG"
                                                                                                         fi
                                                                                                     else
                                                                                                         if [[ -n "$EXPECTED_FILE" ]]
                                                                                                         then
-                                                                                                            printf '%s: %s: not expected but observed %s\n' "$CODE" "$MONIKER" "$OBSERVED" >&2
-                                                                                                            exit "$EXIT_CODE"
+                                                                                                            printf '%s: %s: not expected but observed %s\n' "$CODE" "$MONIKER" "$OBSERVED" > "$FLAG"
                                                                                                         elif [[ -n "$OBSERVED" ]]
                                                                                                         then
-                                                                                                            printf '%s: %s: not expected and not expected file provided but observed %s\n' "$CODE" "$MONIKER" "$OBSERVED" >&2
-                                                                                                            exit "$EXIT_CODE"
+                                                                                                            printf '%s: %s: not expected and not expected file provided but observed %s\n' "$CODE" "$MONIKER" "$OBSERVED" > "$FLAG"
                                                                                                         fi
                                                                                                     fi
                                                                                                 fi
