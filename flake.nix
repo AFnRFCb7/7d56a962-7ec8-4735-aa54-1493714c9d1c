@@ -7,38 +7,424 @@
                 lib =
                     let
                         check =
-                            { config , lib , options , pkgs , ... } :
+                            { config , lib , pkgs , ... } :
                                 {
-                                    config.check.output =
-                                        config.check.configuration.runNixOSTest
+                                    config.output =
+                                        pkgs.testers.runNixOSTest
                                             {
                                                 name = "check" ;
-                                                nodes.local =
-                                                    let
-                                                        failure = config.internal.execute config.check.configuration ;
-                                                        in
-                                                            { config , ... } :
-                                                                {
-                                                                    config.environment.systemPackages = [ failure ] ;
-                                                                } ;
+                                                nodes.client =
+                                                    { ... } :
+                                                        {
+                                                            config.environment.systemPackages =
+                                                                [
+                                                                    (
+                                                                        pkgs.writeShellApplication
+                                                                            {
+                                                                                name = "execute" ;
+                                                                                runtimeEnv =
+                                                                                    {
+                                                                                        DIRECTORY = config.inputs.directory ;
+                                                                                        FAILURE = builtins.toString config.inputs.failure ;
+                                                                                    } ;
+                                                                                runtimeInputs =
+                                                                                    [
+                                                                                        config.inputs.packages.coreutils
+                                                                                        config.inputs.packages.jq
+                                                                                        (
+                                                                                            let
+                                                                                                eval =
+                                                                                                    lib.evalModules
+                                                                                                        {
+                                                                                                            specialArgs = { inherit pkgs ; } ;
+                                                                                                            modules =
+                                                                                                                [
+                                                                                                                    checker
+                                                                                                                    (
+                                                                                                                        { ... } :
+                                                                                                                            {
+                                                                                                                                config.inputs =
+                                                                                                                                    {
+                                                                                                                                        directory = config.inputs.directory ;
+                                                                                                                                        invocations =
+                                                                                                                                            [
+                                                                                                                                                {
+                                                                                                                                                    arguments = config.inputs.arguments ;
+                                                                                                                                                    standard-error = config.inputs.standard-error ;
+                                                                                                                                                    standard-input = config.inputs.standard-input ;
+                                                                                                                                                }
+                                                                                                                                            ] ;
+                                                                                                                                        packages = config.inputs.packages ;
+                                                                                                                                    } ;
+                                                                                                                            }
+                                                                                                                    )
+                                                                                                                ] ;
+                                                                                                        } ;
+                                                                                                in eval.config.output
+                                                                                        )
+                                                                                    ] ;
+                                                                                text =
+                                                                                    ''
+                                                                                        readonly DIRECTORY FAILURE
+                                                                                        ! failure
+                                                                                        if [[ -f "$DIRECTORY/flag.json" ]]
+                                                                                        then
+                                                                                            jq '.' "$DIRECTORY/flag.json" ]]
+                                                                                            exit "$FAILURE"
+                                                                                        fi
+                                                                                    '' ;
+                                                                            }
+                                                                    )
+                                                                ] ;
+                                                        } ;
                                                 testScript =
                                                     ''
                                                         local.wait_for_unit("multi-user.target")
-                                                        local.fail("failure")
-                                                        local.succeed("if test -e ${ config.check.configuration.flag } ; then cat /build/flag ; fi")
-                                                        local.succeed("test ! -e ${ config.check.configuration.flag }")
+                                                        local.succeed("execute")
                                                     '' ;
-                                        } ;
-                                    key = "6411564753423742" ;
-                                    options.check =
+                                            } ;
+                                    key = "5274872736828332" ;
+                                    options =
                                         {
-                                            configuration =
+                                            inputs =
                                                 {
-                                                    flag = lib.mkOption { default = "/build/flag" ; type = lib.types.str ; } ;
-                                                    invocations =
+                                                    arguments = lib.mkOption { type = lib.types.listOf lib.types.str ; } ;
+                                                    directory = lib.mkOption { default = "/build/checker/failure" ; type = lib.types.str ; } ;
+                                                    failure = lib.mkOption { default = 191 ; type = lib.types.ints.between 1 255 ; } ;
+                                                    packages =
+                                                        {
+                                                            coreutils = lib.mkOption { default = pkgs.coreutils ; type = lib.types.package ; } ;
+                                                            jq = lib.mkOption { default = pkgs.jq ; type = lib.types.package ; } ;
+                                                        } ;
+                                                    standard-error = lib.mkOption { type = lib.types.str ; } ;
+                                                    standard-input = lib.mkOption { type = lib.types.nullOr lib.types.str ; } ;
+                                                } ;
+                                            output = lib.mkOption { readOnly = true ; type = lib.types.package ; } ;
+                                        } ;
+                                } ;
+                        checks =
+                            { lib , ... } :
+                                {
+                                    config.output =
+                                        [
+                                        ] ;
+                                    key = "7832842669782735" ;
+                                    options =
+                                        {
+                                            output =
+                                                lib.mkOption
+                                                    {
+                                                        readOnly = true ;
+                                                        type =
+                                                            let
+                                                                type =
+                                                                    lib.types.submodule
+                                                                        {
+                                                                            options =
+                                                                                {
+                                                                                    check = lib.mkOption { type = lib.types.package ; } ;
+                                                                                    description = lib.mkOption { type = lib.types.str ; } ;
+                                                                                    enable = lib.mkOption { type = lib.types.bool ; } ;
+                                                                                } ;
+                                                                        } ;
+                                                                in lib.types.listOf type ;
+                                                    } ;
+                                        } ;
+                                } ;
+                        checker =
+                            { config , lib , pkgs , ... } :
+                                {
+                                    config =
+                                        {
+                                            assertions =
+                                                [
+                                                    {
+                                                        assertion =
+                                                            let
+                                                                errors = [ config.inputs.check.errors.planned config.inputs.check.errors.standard-error config.inputs.errors.arguments config.inputs.errors.planned ] ;
+                                                                in builtins.length errors == builtins.length ( lib.unique errors ) ;
+                                                        message = "error codes must be unique" ;
+                                                    }
+                                                ] ;
+                                            output =
+                                                let
+                                                    eval =
+                                                        lib.evalModules
+                                                            {
+                                                                specialArgs = { inherit pkgs ; } ;
+                                                                modules =
+                                                                    [
+                                                                        implementation
+                                                                        (
+                                                                            { ... } :
+                                                                                {
+                                                                                    config.inputs =
+                                                                                        {
+                                                                                            check = config.inputs.check ;
+                                                                                            errors = config.inputs.errors ;
+                                                                                            packages = config.inputs.packages ;
+                                                                                        } ;
+                                                                                }
+                                                                        )
+                                                                    ] ;
+                                                            } ;
+                                                    in eval.config.output ;
+                                        } ;
+                                    key = "5132354416698669" ;
+                                    options =
+                                        {
+                                            inputs =
+                                                {
+                                                    check =
                                                         lib.mkOption
                                                             {
-                                                                default = [ ] ;
+                                                                type =
+                                                                    lib.types.submodule
+                                                                        {
+                                                                            options =
+                                                                                {
+                                                                                    directory = lib.mkOption { default = "/build/check/failure" ; type = lib.types.str ; } ;
+                                                                                    errors =
+                                                                                        lib.types.addCheck
+                                                                                            (
+                                                                                                lib.types.submodule
+                                                                                                    {
+                                                                                                        options =
+                                                                                                            {
+                                                                                                                arguments = lib.mkOption { default = 114 ; type = lib.types.ints.between 1 255 ; } ;
+                                                                                                                standard-error = lib.mkOption { default = 171 ; type = lib.types.ints.between 1 255 ; } ;
+                                                                                                            } ;
+                                                                                                    }
+                                                                                            )
+                                                                                            ( value : value.arguments != value.standard-error ) ;
+                                                                                    invocations =
+                                                                                        let
+                                                                                            type =
+                                                                                                lib.type.submodule
+                                                                                                    {
+                                                                                                        options =
+                                                                                                            {
+                                                                                                                arguments = lib.mkOption { type = lib.types.listOf lib.types.str ; } ;
+                                                                                                                standard-error = lib.mkOption { type = lib.types.str ; } ;
+                                                                                                                standard-input = lib.mkOption { type = lib.types.nullOr lib.types.str ; } ;
+                                                                                                            } ;
+                                                                                                    } ;
+                                                                                            in
+                                                                                                lib.types.addCheck
+                                                                                                    ( lib.types.listOf type )
+                                                                                                    (
+                                                                                                        invocations :
+                                                                                                            builtins.length invocations ==
+                                                                                                                builtins.length
+                                                                                                                    (
+                                                                                                                        lib.unique
+                                                                                                                            (
+                                                                                                                                builtins.map
+                                                                                                                                    (
+                                                                                                                                        invocation :
+                                                                                                                                            {
+                                                                                                                                                inherit ( invocation ) arguments standard-input ;
+                                                                                                                                            }
+                                                                                                                                    )
+                                                                                                                                    invocations
+                                                                                                                            )
+                                                                                                                    )
+                                                                                                    ) ;
+                                                                                    packages =
+                                                                                        {
+                                                                                            coreutils = lib.mkOption { default = pkgs.coreutils ; type = lib.types.package ; } ;
+                                                                                            jq = lib.mkOption { default = pkgs.jq ; type = lib.types.jq ; } ;
+                                                                                        } ;
+                                                                                } ;
+                                                                        } ;
+                                                            } ;
+                                                    errors =
+                                                        lib.mkOption
+                                                            {
+                                                                type =
+                                                                    lib.types.addCheck
+                                                                        (
+                                                                            lib.types.submodule
+                                                                                {
+                                                                                    options =
+                                                                                        {
+                                                                                            arguments = lib.mkOption { default = 144 ; type = lib.types.ints.between 1 255 ; } ;
+                                                                                            planned = lib.mkOption { default = 156 ; type = lib.types.ints.between 1 255 ; } ;
+                                                                                        } ;
+                                                                                }
+                                                                        )
+                                                                        ( value : value.arguments != value.planned ) ;
+                                                            } ;
+                                                    packages =
+                                                        {
+                                                            coreutils = lib.mkOption { default = pkgs.coreutils ; type = lib.types.package ; } ;
+                                                            jq = lib.mkOption { default = pkgs.jq ; type = lib.types.package ; } ;
+                                                        } ;
+                                                } ;
+                                            output = lib.mkOption { readOnly = true ; type = lib.types.package ; } ;
+                                        } ;
+                                } ;
+                        implementation =
+                            { config , lib , pkgs , ... } :
+                                {
+                                    config =
+                                        {
+                                            assertions =
+                                                [
+                                                    {
+                                                        assertion =
+                                                            if config.inputs.check == null then true
+                                                            else
+                                                                let
+                                                                    errors = [ config.inputs.check.errors.planned config.inputs.check.errors.standard-error config.inputs.errors.arguments config.inputs.errors.planned ] ;
+                                                                    in builtins.length errors == builtins.length ( lib.unique errors ) ;
+                                                        message = "error codes must be unique" ;
+                                                    }
+                                                ] ;
+                                            output =
+                                                let
+                                                    check =
+                                                        pkgs.writeShellApplication
+                                                            {
+                                                                name = "failure" ;
+                                                                runtimeEnv =
+                                                                    {
+                                                                        ARGUMENTS_EXIT_CODE = builtins.toString config.inputs.check.errors.arguments ;
+                                                                        DIRECTORY = config.inputs.check.directory ;
+                                                                        INVOCATIONS = builtins.toFile "invocations.json" ( builtins.toJSON ( builtins.map ( invocation :  invocation // { standard-output = "" ; status = config.inputs.errors.planned ; } ) config.inputs.check.invocations ) ) ;
+                                                                        STANDARD_ERROR_EXIT_CODE = builtins.toString config.inputs.check.errors.standard-error ;
+                                                                    } ;
+                                                                runtimeInputs = [ implementation config.inputs.check.packages.coreutils config.inputs.check.packages.jq ] ;
+                                                                text =
+                                                                    ''
+                                                                        readonly ARGUMENTS_EXIT_CODE DIRECTORY INVOCATIONS STANDARD_ERROR_EXIT_CODE
+                                                                        mkdir --parents "$DIRECTORY"
+                                                                        cleanup ( ) {
+                                                                            EXIT_CODE="$?"
+                                                                            readonly EXIT_CODE
+                                                                            rm --recursive --force "$DIRECTORY"
+                                                                            if [[ "$EXIT_CODE" != 0 ]]
+                                                                            then
+                                                                                jq \
+                                                                                --null-input \
+                                                                                --sort-keys \
+                                                                                --argjson ARGUMENTS "$ARGUMENTS_JSON" \
+                                                                                --argjson EXIT_CODE "$EXIT_CODE" \
+                                                                                --argjson HAS_STANDARD_INPUT "$HAS_STANDARD_INPUT" \
+                                                                                --rawfile STANDARD_INPUT "$DIRECTORY/standard-input" \
+                                                                                --argjson STANDARD_ERROR "$STANDARD_ERROR" \
+                                                                                --rawfile STANDARD_OUTPUT "$DIRECTORY/standard-output" \
+                                                                                --argjson STATUS "$STATUS" \
+                                                                                '{
+                                                                                    "arguments" : $ARGUMENTS ,
+                                                                                    "exit-code" : $EXIT_CODE ,
+                                                                                    "standard-input" : ( if $HAS_STANDARD_INPUT then $STANDARD_INPUT else null end ) ,
+                                                                                    "standard-error" : $STANDARD_ERROR ,
+                                                                                    "standard-output" $STANDARD_OUTPUT ,
+                                                                                    "status" : $STATUS"
+                                                                                }' > "$DIRECTORY/flag.json"                                                                      fi
+                                                                            exit "$STATUS"
+                                                                        }
+                                                                        trap cleanup EXIT
+                                                                        ARGUMENTS_JSON="$( jq --null-input --args --sort-keys '$ARGS.positional' "$0" )" || exit "$ARGUMENTS_EXIT_CODE"
+                                                                        readonly ARGUMENTS_JSON
+                                                                        if [[ -t 0 ]]
+                                                                        then
+                                                                            HAS_STANDARD_INPUT=false
+                                                                            readonly HAS_STANDARD_INPUT
+                                                                            if failure "$@" > "$DIRECTORY/standard-output" 2> "$DIRECTORY/standard-error"
+                                                                            then
+                                                                                STATUS="$?"
+                                                                                readonly STATUS
+                                                                            else
+                                                                                STATUS="$?"
+                                                                                readonly STATUS
+                                                                            fi
+                                                                        else
+                                                                            HAS_STANDARD_INPUT=true
+                                                                            readonly HAS_STANDARD_INPUT
+                                                                            cat > "$DIRECTORY/standard-input"
+                                                                            if failure "$@" < "$DIRECTORY/standard-input" > "$DIRECTORY/standard-output" 2> "$DIRECTORY/standard-error"
+                                                                            then
+                                                                                STATUS="$?"
+                                                                                readonly STATUS
+                                                                            else
+                                                                                STATUS="$?"
+                                                                                readonly STATUS
+                                                                            fi
+                                                                        fi
+                                                                        STANDARD_ERROR="$( jq '.' "$DIRECTORY/standard-error )" || exit "$STANDARD_ERROR_EXIT_CODE"
+                                                                        if ! jq \
+                                                                            --exit-status \
+                                                                            --sort-keys \
+                                                                            --argjson ARGUMENTS "$ARGUMENTS_JSON" \
+                                                                            --argjson HAS_STANDARD_INPUT "$HAS_STANDARD_INPUT" \
+                                                                            --rawfile STANDARD_INPUT "$DIRECTORY/standard-input" \
+                                                                            --argjson STANDARD_ERROR "$STANDARD_ERROR" \
+                                                                            --rawfile STANDARD_OUTPUT "$DIRECTORY/standard-output" \
+                                                                            --argjson STATUS "$STATUS" \
+                                                                            '
+                                                                                {
+                                                                                    "arguments" : $ARGUMENTS ,
+                                                                                    "standard-input" : ( if $HAS_STANDARD_INPUT then $STANDARD_INPUT else null end ) ,
+                                                                                    "standard-error" : $STANDARD_ERROR ,
+                                                                                    "standard-output" $STANDARD_OUTPUT ,
+                                                                                    "status" : $STATUS"
+                                                                                } as $observed |
+                                                                                any(.[]; . == $observed)
+                                                                            ' "$INVOCATIONS" > /dev/null 2>&1
+                                                                        then
+                                                                            jq \
+                                                                            --null-input \
+                                                                            --sort-keys \
+                                                                            --argjson ARGUMENTS "$ARGUMENTS_JSON" \
+                                                                            --argjson HAS_STANDARD_INPUT "$HAS_STANDARD_INPUT" \
+                                                                            --rawfile STANDARD_INPUT "$DIRECTORY/standard-input" \
+                                                                            --argjson STANDARD_ERROR "$STANDARD_ERROR" \
+                                                                            --rawfile STANDARD_OUTPUT "$DIRECTORY/standard-output" \
+                                                                            --argjson STATUS "$STATUS" \
+                                                                            '{
+                                                                                "arguments" : $ARGUMENTS ,
+                                                                                "standard-input" : ( if $HAS_STANDARD_INPUT then $STANDARD_INPUT else null end ) ,
+                                                                                "standard-error" : $STANDARD_ERROR ,
+                                                                                "standard-output" $STANDARD_OUTPUT ,
+                                                                                "status" : $STATUS"
+                                                                            }' > "$DIRECTORY/flag.json"
+                                                                        fi
+                                                                    '' ;
+                                                            } ;
+                                                    implementation =
+                                                        pkgs.writeShellApplication
+                                                            {
+                                                                name = "failure" ;
+                                                                runtimeEnv = { ARGUMENTS_EXIT_CODE = builtins.toString config.inputs.errors.arguments ; PLANNED_EXIT_CODE = builtins.toString config.inputs.errors.planned ; } ;
+                                                                runtimeInputs = [ config.inputs.packages.coreutils config.inputs.packages.jq ] ;
+                                                                text =
+                                                                    ''
+                                                                        readonly ARGUMENTS_EXIT_CODE PLANNED_EXIT_CODE
+                                                                        ARGUMENTS_JSON="$( jq --null-input --args --sort-keys '$ARGS.positional' "$0" )" || exit "$ARGUMENTS_EXIT_CODE"
+                                                                        readonly ARGUMENTS_JSON
+                                                                        if [[ -t 0 ]]
+                                                                        then
+                                                                            jq --null-input --args --sort-keys '{ "arguments" : $ARGS.positional }' "$@" )" >&2
+                                                                        else
+                                                                            STANDARD_INPUT="$( cat )" || exit 155
+                                                                            readonly STANDARD_INPUT
+                                                                            jq --args --raw-input --slurp --sort-keys '{ "arguments" : $ARGS.positional , "standard-input" : . }' "$@" <<< "$STANDARD_INPUT" )" >&2
+                                                                        fi
+                                                                        exit "$PLANNED"
+                                                                    '' ;
+                                                            } ;
+                                                    in if config.inputs.check == null then implementation else check ;
+                                        } ;
+                                    key = "2528657388471788" ;
+                                    options =
+                                        {
+                                            inputs =
+                                                {
+                                                    check =
+                                                        lib.mkOption
+                                                            {
                                                                 type =
                                                                     let
                                                                         type =
@@ -46,249 +432,143 @@
                                                                                 {
                                                                                     options =
                                                                                         {
-                                                                                            arguments = lib.mkOption { default = [ ] ; type = lib.types.listOf lib.types.str ; } ;
-                                                                                            standard-error = lib.mkOption { type = lib.types.str ; } ;
-                                                                                            standard-input = lib.mkOption { default = null ; type = lib.types.nullOr lib.types.str ; } ;
+                                                                                            directory = lib.mkOption { type = lib.types.str ; } ;
+                                                                                            errors =
+                                                                                                lib.types.addCheck
+                                                                                                    (
+                                                                                                        lib.types.submodule
+                                                                                                            {
+                                                                                                                options =
+                                                                                                                    {
+                                                                                                                        arguments = lib.mkOption { type = lib.types.ints.between 1 255 ; } ;
+                                                                                                                        standard-error = lib.mkOption { type = lib.types.ints.between 1 255 ; } ;
+                                                                                                                    } ;
+                                                                                                            }
+                                                                                                    )
+                                                                                                    ( value : value.arguments != value.standard-error ) ;
+                                                                                            invocations =
+                                                                                                let
+                                                                                                    type =
+                                                                                                        lib.type.submodule
+                                                                                                            {
+                                                                                                                options =
+                                                                                                                    {
+                                                                                                                        arguments = lib.mkOption { type = lib.types.listOf lib.types.str ; } ;
+                                                                                                                        standard-error = lib.mkOption { type = lib.types.str ; } ;
+                                                                                                                        standard-input = lib.mkOption { type = lib.types.nullOr lib.types.str ; } ;
+                                                                                                                    } ;
+                                                                                                            } ;
+                                                                                                    in
+                                                                                                        lib.types.addCheck
+                                                                                                            ( lib.types.listOf type )
+                                                                                                            (
+                                                                                                                invocations :
+                                                                                                                    builtins.length invocations ==
+                                                                                                                        builtins.length
+                                                                                                                            (
+                                                                                                                                lib.unique
+                                                                                                                                    (
+                                                                                                                                        builtins.map
+                                                                                                                                            (
+                                                                                                                                                invocation :
+                                                                                                                                                    {
+                                                                                                                                                        inherit ( invocation ) arguments standard-input ;
+                                                                                                                                                    }
+                                                                                                                                            )
+                                                                                                                                            invocations
+                                                                                                                                    )
+                                                                                                                            )
+                                                                                                            ) ;
+                                                                                            packages =
+                                                                                                {
+                                                                                                    coreutils = lib.mkOption { type = lib.types.package ; } ;
+                                                                                                    jq = lib.mkOption { type = lib.types.package ; } ;
+                                                                                                } ;
                                                                                         } ;
                                                                                 } ;
-                                                                        in
-                                                                            lib.types.addCheck
-                                                                                ( lib.types.listOf type )
-                                                                                (
-                                                                                    invocations :
-                                                                                        builtins.length invocations ==
-                                                                                            builtins.length
-                                                                                                (
-                                                                                                    lib.unique
-                                                                                                        (
-                                                                                                            builtins.map
-                                                                                                                (
-                                                                                                                    invocation :
-                                                                                                                        {
-                                                                                                                            inherit ( invocation ) arguments standard-input ;
-                                                                                                                        }
-                                                                                                                )
-                                                                                                                invocations
-                                                                                                        )
-                                                                                                )
-                                                                                ) ;
+                                                                        in lib.types.nullOr type ;
                                                             } ;
-                                                    runNixOSTest = lib.mkOption { default = pkgs.testers.runNixOSTest ; type = lib.types.functionTo lib.types.package ; } ;
-                                                    packages = builtins.mapAttrs ( name : value : lib.mkOption { default = null ; type = lib.types.nullOr lib.types.package ; } ) options.configuration.packages ;
+                                                    errors =
+                                                        lib.mkOption
+                                                            {
+                                                                type =
+                                                                    lib.types.addCheck
+                                                                        (
+                                                                            lib.types.submodule
+                                                                                {
+                                                                                    options =
+                                                                                        {
+                                                                                            arguments = lib.mkOption { type = lib.types.ints.between 1 255 ; } ;
+                                                                                            planned = lib.mkOption { type = lib.types.ints.between 1 255 ; } ;
+                                                                                        } ;
+                                                                                }
+                                                                        )
+                                                                        ( value : value.arguments != value.planned ) ;
+                                                            } ;
+                                                    packages =
+                                                        {
+                                                            coreutils = lib.mkOption { type = lib.types.package ; } ;
+                                                            jq = lib.mkOption { type = lib.types.package ; } ;
+                                                        } ;
                                                 } ;
                                             output = lib.mkOption { readOnly = true ; type = lib.types.package ; } ;
                                         } ;
                                 } ;
-                        checks =
+                        user =
                             { config , lib , pkgs , ... } :
                                 {
-                                    config.checks =
-                                        [
-                                            {
-                                                check =
-                                                    let
-                                                        eval =
-                                                            lib.evalModules
-                                                                {
-                                                                    specialArgs = { inherit pkgs ; } ;
-                                                                    modules =
-                                                                        [
-                                                                            (
-                                                                                { ... } :
-                                                                                    {
-                                                                                        check.configuration =
-                                                                                            {
-                                                                                                invocations =
-                                                                                                    [
-                                                                                                        {
-                                                                                                            arguments = [ "7137711633826735" "8857217555231995" ] ;
-                                                                                                            standard-error = builtins.toJSON ( { arguments = [ "7137711633826735" "8857217555231995" ] ; standard-input = "5226727327238584" ; } ) ;
-                                                                                                            standard-input = "5226727327238584" ;
-                                                                                                        }
-                                                                                                    ] ;
-                                                                                            } ;
-                                                                                        configuration = { exit-code = 132 ; } ;
-                                                                                    }
-                                                                            )
-                                                                            implementation
-                                                                            check
-                                                                        ] ;
-                                                                } ;
-                                                        in eval.config.check.output  ;
-                                                description = "with standard-input" ;
-                                                enable = true ;
-                                            }
-                                            {
-                                                check =
-                                                    let
-                                                        eval =
-                                                            lib.evalModules
-                                                                {
-                                                                    specialArgs = { inherit pkgs ; } ;
-                                                                    modules =
-                                                                        [
-                                                                            (
-                                                                                { ... } :
-                                                                                    {
-                                                                                        check.configuration =
-                                                                                            {
-                                                                                                invocations =
-                                                                                                    [
-                                                                                                        {
-                                                                                                            arguments = [ "3296976568822416" "1713359564735146" ] ;
-                                                                                                            standard-error = builtins.toJSON ( { arguments = [ "3296976568822416" "1713359564735146" ] ; } ) ;
-                                                                                                            standard-input = null ;
-                                                                                                        }
-                                                                                                    ] ;
-                                                                                            } ;
-                                                                                        configuration = { exit-code = 132 ; } ;
-                                                                                    }
-                                                                            )
-                                                                            implementation
-                                                                            check
-                                                                        ] ;
-                                                                } ;
-                                                        in eval.config.check.output ;
-                                                description = "without standard-input" ;
-                                                enable = true ;
-                                            }
-                                        ] ;
-                                    imports = [ implementation check ] ;
-                                    key = "3111117138225881" ;
-                                    options.checks =
-                                        lib.mkOption
-                                            {
-                                                type =
-                                                    let
-                                                        type =
-                                                            lib.types.submodule
-                                                                {
-                                                                    options =
+                                    config.output =
+                                        let
+                                            eval =
+                                                lib.evalModules
+                                                    {
+                                                        specialArgs = { inherit pkgs ; } ;
+                                                        modules =
+                                                            [
+                                                                implementation
+                                                                (
+                                                                    { ... } :
                                                                         {
-                                                                            check = lib.mkOption { type = lib.types.package ; } ;
-                                                                            description = lib.mkOption { type = lib.types.str ; } ;
-                                                                            enable = lib.mkOption { type = lib.types.bool ; } ;
-                                                                        } ;
-                                                                } ;
-                                                            in lib.types.listOf type ;
-                                            } ;
-                                } ;
-                        implementation =
-                            { config , lib , options , pkgs , ... } :
-                                {
-                                    config =
-                                        {
-                                            internal =
-                                                {
-                                                     execute =
-                                                        check-configuration :
-                                                            pkgs.writeShellApplication
-                                                                {
-                                                                    name = "failure" ;
-                                                                    runtimeEnv =
-                                                                        {
-                                                                            EXIT_CODE = builtins.toString config.configuration.exit-code ;
-                                                                        } ;
-                                                                    runtimeInputs =
-                                                                        [
-                                                                            ( if check-configuration == null || check-configuration.packages.coreutils == null then config.configuration.packages.coreutils else check-configuration.packages.coreutils )
-                                                                            ( if check-configuration == null || check-configuration.packages.jq == null then config.configuration.packages.jq else check-configuration.packages.jq )
-                                                                            (
-                                                                                pkgs.writeShellApplication
-                                                                                    {
-                                                                                        name = "check" ;
-                                                                                        runtimeEnv =
-                                                                                            {
-                                                                                                FLAG = if check-configuration == null then "" else check-configuration.flag ;
-                                                                                                INVOCATIONS = if check-configuration == null then "" else builtins.toFile "invocations.json" ( builtins.toJSON check-configuration.invocations ) ;
-                                                                                                IS_CHECK = if check-configuration == null then "false" else "true" ;
-                                                                                            } ;
-                                                                                        runtimeInputs =
-                                                                                            [
-                                                                                                ( if check-configuration == null || check-configuration.packages.coreutils == null then config.configuration.packages.coreutils else check-configuration.packages.coreutils )
-                                                                                                ( if check-configuration == null || check-configuration.packages.jq == null then config.configuration.packages.jq else check-configuration.packages.jq )
-                                                                                            ] ;
-                                                                                        text =
-                                                                                            ''
-                                                                                                ARGUMENTS_JSON="$1"
-                                                                                                HAS_STANDARD_INPUT="$2"
-                                                                                                STANDARD_INPUT="$3"
-                                                                                                STANDARD_ERROR="$4"
-                                                                                                if [[ "$IS_CHECK" == true ]]
-                                                                                                then
-                                                                                                    if ! jq \
-                                                                                                        --sort-keys \
-                                                                                                        --argjson ARGUMENTS "$ARGUMENTS_JSON" \
-                                                                                                        --argjson HAS_STANDARD_INPUT "$HAS_STANDARD_INPUT" \
-                                                                                                        --arg STANDARD_INPUT "$STANDARD_INPUT" \
-                                                                                                        --arg STANDARD_ERROR "$STANDARD_ERROR" \
-                                                                                                        '
-                                                                                                            {
-                                                                                                                "arguments" : $ARGUMENTS ,
-                                                                                                                "standard-input" : ( if $HAS_STANDARD_INPUT then $STANDARD_INPUT else null end ) ,
-                                                                                                                "standard-error" : $STANDARD_ERROR
-                                                                                                            } as $observed |
-                                                                                                            any(.[]; . == $observed)
-                                                                                                        ' "$INVOCATIONS" > /dev/null 2>&1
-                                                                                                    then
-                                                                                                        jq \
-                                                                                                        --null-input \
-                                                                                                        --argjson ARGUMENTS "$ARGUMENTS_JSON" \
-                                                                                                        --argjson HAS_STANDARD_INPUT "$HAS_STANDARD_INPUT" \
-                                                                                                        --arg STANDARD_INPUT "$STANDARD_INPUT" \
-                                                                                                        --arg STANDARD_ERROR "$STANDARD_ERROR" \
-                                                                                                        '{
-                                                                                                            "arguments" : $ARGUMENTS ,
-                                                                                                            "standard-input" : ( if $HAS_STANDARD_INPUT then $STANDARD_INPUT else null end ) ,
-                                                                                                            "standard-error" : $STANDARD_ERROR
-                                                                                                        }' > "$FLAG"
-                                                                                                    fi
-                                                                                                fi
-                                                                                            '' ;
-                                                                                    }
-                                                                            )
-                                                                        ] ;
-                                                                    text =
-                                                                        ''
-                                                                            readonly EXIT_CODE
-                                                                            ARGUMENTS_JSON="$( jq --null-input --args --sort-keys '$ARGS.positional' "$0" )" || exit 119
-                                                                            readonly ARGUMENTS_JSON
-                                                                            if [[ -t 0 ]]
-                                                                            then
-                                                                                STANDARD_ERROR="$( jq --null-input --args --sort-keys '{ "arguments" : $ARGS.positional }' "$@" )" || exit 118
-                                                                                readonly STANDARD_ERROR
-                                                                                check "$ARGUMENTS_JSON" false "" "$STANDARD_ERROR"
-                                                                            else
-                                                                                STANDARD_INPUT="$( cat )" || exit 155
-                                                                                readonly STANDARD_INPUT
-                                                                                STANDARD_ERROR="$( jq --args --raw-input --slurp --sort-keys '{ "arguments" : $ARGS.positional , "standard-input" : . }' "$@" <<< "$STANDARD_INPUT" )" || exit 115
-                                                                                readonly STANDARD_ERROR
-                                                                                check "$ARGUMENTS_JSON" true "$STANDARD_INPUT" "$OBSERVED_STANDARD_ERROR"
-                                                                            fi
-                                                                            printf '%s\n' "$STANDARD_ERROR" >&2
-                                                                            exit "$EXIT_CODE"
-                                                                        '' ;
-                                                                } ;
-                                                } ;
-                                            outputs = builtins.mapAttrs ( name : value : value null ) config.internal ;
-                                        } ;
-                                    key = "3978893115954812" ;
+                                                                            config.inputs =
+                                                                                {
+                                                                                    check = null ;
+                                                                                    errors = config.inputs.errors ;
+                                                                                    packages = config.inputs.packages ;
+                                                                                } ;
+                                                                        }
+                                                                )
+                                                            ] ;
+                                                    } ;
+                                            in eval.config.output ;
+                                    key = "8517431413735439" ;
                                     options =
                                         {
-                                            configuration =
+                                            inputs =
                                                 {
-                                                    exit-code = lib.mkOption { default = 187 ; type = lib.types.ints.between 1 255 ; } ;
+                                                    errors =
+                                                        lib.mkOption
+                                                            {
+                                                                type =
+                                                                    lib.types.addCheck
+                                                                        (
+                                                                            lib.types.submodule
+                                                                                {
+                                                                                    options =
+                                                                                        {
+                                                                                            arguments = lib.mkOption { default = 180 ; type = lib.types.ints.between 1 255 ; } ;
+                                                                                            planned = lib.mkOption { default = 128 ; type = lib.types.ints.between 1 255 ; } ;
+                                                                                        } ;
+                                                                                }
+                                                                        )
+                                                                        ( value : value.arguments != value.planned ) ;
+                                                            } ;
                                                     packages =
                                                         {
                                                             coreutils = lib.mkOption { default = pkgs.coreutils ; type = lib.types.package ; } ;
                                                             jq = lib.mkOption { default = pkgs.jq ; type = lib.types.package ; } ;
                                                         } ;
                                                 } ;
-                                            internal = builtins.mapAttrs ( name : value : ( builtins.removeAttrs value [ "default" ] ) // { readOnly = true ; type = lib.types.functionTo value.type ; } ) options.outputs ;
-                                            outputs =
-                                                {
-                                                    execute = lib.mkOption { readOnly = true ; type = lib.types.package ; } ;
-                                                } ;
+                                            output = lib.mkOption { readOnly = true ; type = lib.types.package ; } ;
                                         } ;
                                 } ;
                         in
@@ -296,6 +576,7 @@
                                 check = check ;
                                 checks = checks ;
                                 implementation = implementation ;
+                                user = user ;
                             } ;
             } ;
 }
