@@ -486,25 +486,19 @@
                                                                 trap cleanup EXIT
                                                                 ARGUMENTS_JSON="$( jq --null-input --args --sort-keys '$ARGS.positional' "$@" )" || exit "$ARGUMENTS_EXIT_CODE"
                                                                 readonly ARGUMENTS_JSON
+                                                                mkdir --parents "$DIRECTORY/invocations"
+                                                                INDEX=0
+                                                                while ! mkdir "$DIRECTORY/invocations/$INDEX" 2> /dev/null
+                                                                do
+                                                                    INDEX=$(( INDEX + 1 ))
+                                                                done
+                                                                readonly INDEX
                                                                 if [[ -t 0 ]]
                                                                 then
                                                                     HAS_STANDARD_INPUT=false
                                                                     readonly HAS_STANDARD_INPUT
-                                                                    touch "$DIRECTORY/standard-input"
-                                                                    if failure "$@" > "$DIRECTORY/standard-output" 2> "$DIRECTORY/standard-error"
-                                                                    then
-                                                                        STATUS="$?"
-                                                                        readonly STATUS
-                                                                    else
-                                                                        STATUS="$?"
-                                                                        readonly STATUS
-                                                                    fi
-                                                                elif [[ -e /proc/self/fd/0 ]]
-                                                                then
-                                                                    HAS_STANDARD_INPUT=true
-                                                                    readonly HAS_STANDARD_INPUT
-                                                                    cat <&0 > "$DIRECTORY/standard-input"
-                                                                    if failure "$@" < "$DIRECTORY/standard-input" > "$DIRECTORY/standard-output" 2> "$DIRECTORY/standard-error"
+                                                                    touch "$DIRECTORY/invocations/$INDEX/standard-input"
+                                                                    if failure "$@" > "$DIRECTORY/invocations/$INDEX/standard-output" 2> "$DIRECTORY/invocations/$INDEX/standard-error"
                                                                     then
                                                                         STATUS="$?"
                                                                         readonly STATUS
@@ -513,10 +507,10 @@
                                                                         readonly STATUS
                                                                     fi
                                                                 else
-                                                                    HAS_STANDARD_INPUT=false
+                                                                    HAS_STANDARD_INPUT=true
                                                                     readonly HAS_STANDARD_INPUT
-                                                                    touch "$DIRECTORY/standard-input"
-                                                                    if failure "$@" < "$DIRECTORY/standard-input" > "$DIRECTORY/standard-output" 2> "$DIRECTORY/standard-error"
+                                                                    cat <&0 > "$DIRECTORY/invocations/$INDEX/standard-input"
+                                                                    if failure "$@" < "$DIRECTORY/invocations/$INDEX/standard-input" > "$DIRECTORY/invocations/$INDEX/standard-output" 2> "$DIRECTORY/invocations/$INDEX/standard-error"
                                                                     then
                                                                         STATUS="$?"
                                                                         readonly STATUS
@@ -527,7 +521,7 @@
                                                                 fi
                                                                 INVOCATIONS="$( jq '.' "$INVOCATIONS_FILE" )" || exit "$INVOCATIONS_EXIT_CODE"
                                                                 readonly INVOCATIONS
-                                                                STANDARD_ERROR="$( jq '.' "$DIRECTORY/standard-error" )" || exit "$STANDARD_ERROR_EXIT_CODE"
+                                                                STANDARD_ERROR="$( jq '.' "$DIRECTORY/invocations/$INDEX/standard-error" )" || exit "$STANDARD_ERROR_EXIT_CODE"
                                                                 readonly STANDARD_ERROR
                                                                 if ! jq \
                                                                     --null-input \
@@ -536,9 +530,9 @@
                                                                     --argjson ARGUMENTS "$ARGUMENTS_JSON" \
                                                                     --argjson HAS_STANDARD_INPUT "$HAS_STANDARD_INPUT" \
                                                                     --argjson INVOCATIONS "$INVOCATIONS" \
-                                                                    --rawfile STANDARD_INPUT "$DIRECTORY/standard-input" \
+                                                                    --rawfile STANDARD_INPUT "$DIRECTORY/invocations/$INDEX/standard-input" \
                                                                     --argjson STANDARD_ERROR "$STANDARD_ERROR" \
-                                                                    --rawfile STANDARD_OUTPUT "$DIRECTORY/standard-output" \
+                                                                    --rawfile STANDARD_OUTPUT "$DIRECTORY/invocations/$INDEX/standard-output" \
                                                                     --argjson STATUS "$STATUS" \
                                                                     '
                                                                         {
@@ -555,14 +549,16 @@
                                                                     --sort-keys \
                                                                     --argjson ARGUMENTS "$ARGUMENTS_JSON" \
                                                                     --argjson HAS_STANDARD_INPUT "$HAS_STANDARD_INPUT" \
+                                                                    --argjson INDEX "$INDEX" \
                                                                     --argjson "INVOCATIONS" "$INVOCATIONS" \
                                                                     --arg PRODUCER "$PRODUCER" \
                                                                     --arg STAGE main \
-                                                                    --rawfile STANDARD_INPUT "$DIRECTORY/standard-input" \
+                                                                    --rawfile STANDARD_INPUT "$DIRECTORY/invocations/$INDEX/standard-input" \
                                                                     --argjson STANDARD_ERROR "$STANDARD_ERROR" \
-                                                                    --rawfile STANDARD_OUTPUT "$DIRECTORY/standard-output" \
+                                                                    --rawfile STANDARD_OUTPUT "$DIRECTORY/invocations/$INDEX/standard-output" \
                                                                     --argjson STATUS "$STATUS" \
                                                                     '{
+                                                                        "index" : $INDEX ,
                                                                         "invocations" : $INVOCATIONS ,
                                                                         "producer" : $PRODUCER ,
                                                                         "stage" : $STAGE ,
