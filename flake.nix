@@ -74,22 +74,22 @@
                                                                                                 then
                                                                                                     if failure "${ "$" }{ARGUMENTS[@]}" < "$STANDARD_INPUT_FILE"
                                                                                                     then
-                                                                                                        jq --null-input --arg STAGE no-flag '{ "stage" : $STAGE }' >&2
+                                                                                                        jq --null-input --arg STAGE no-failure-standard-input '{ "stage" : $STAGE }' >&2
                                                                                                         exit "$FAILURE"
-                                                                                                    elif [[ -f "$DIRECTORY/flag.json" ]]
+                                                                                                    elif [[ -f "$DIRECTORY/flag.jsonl" ]]
                                                                                                     then
-                                                                                                        jq --arg STAGE flag '{ "stage" : $STAGE , "flag" : . }' "$DIRECTORY/flag.json" >&2
+                                                                                                        jq --arg STAGE flag '{ "stage" : $STAGE , "flag" : . }' "$DIRECTORY/flag.jsonl" >&2
                                                                                                         exit "$FAILURE"
                                                                                                     fi
                                                                                                 else
                                                                                                     exec 0<&-
                                                                                                     if failure "${ "$" }{ARGUMENTS[@]}"
                                                                                                     then
-                                                                                                        jq --null-input --arg STAGE no-flag '{ "stage" : $STAGE }' >&2
+                                                                                                        jq --null-input --arg STAGE no-failure-no-standard-input '{ "stage" : $STAGE }' >&2
                                                                                                         exit "$FAILURE"
-                                                                                                    elif [[ -f "$DIRECTORY/flag.json" ]]
+                                                                                                    elif [[ -f "$DIRECTORY/flag.jsonl" ]]
                                                                                                     then
-                                                                                                        jq --arg STAGE flag '{ "stage" : $STAGE , "flag" : . }' "$DIRECTORY/flag.json" >&2
+                                                                                                        jq --arg STAGE flag '{ "stage" : $STAGE , "flag" : . }' "$DIRECTORY/flag.jsonl" >&2
                                                                                                         exit "$FAILURE"
                                                                                                     fi
                                                                                                 fi
@@ -104,7 +104,7 @@
                                                                 ${ if config.inputs.mode == true then ''local.succeed("execute")'' else if config.inputs.mode == false then ''local.fail("execute")'' else "" }
                                                             '' ;
                                                     } ;
-                                            key = "5274872736828332" ;
+                                            key = builtins.hashString "sha512" ( builtins.concatStringsSep "-" [ producer "1841627588338537" ] ) ;
                                             options =
                                                 {
                                                     inputs =
@@ -307,7 +307,7 @@
                                                     '' ;
                                             }
                                         ] ;
-                                    key = "7832842669782735" ;
+                                    key = builtins.hashString "sha512" ( builtins.concatStringsSep "-" [ producer "9589137586852663" ] ) ;
                                     options =
                                         {
                                             output =
@@ -340,7 +340,7 @@
                                                         specialArgs = { inherit pkgs ; } ;
                                                         modules =
                                                             [
-                                                                implementation
+                                                                internal
                                                                 (
                                                                     { ... } :
                                                                         {
@@ -355,7 +355,7 @@
                                                             ] ;
                                                     } ;
                                             in eval.config.output ;
-                                    key = "5132354416698669" ;
+                                    key = builtins.hashString "sha512" ( builtins.concatStringsSep "-" [ producer "7814144138342526" ] ) ;
                                     options =
                                         {
                                             inputs =
@@ -433,7 +433,7 @@
                                             output = lib.mkOption { readOnly = true ; type = lib.types.package ; } ;
                                         } ;
                                 } ;
-                        implementation =
+                        internal =
                             { config , lib , pkgs , ... } :
                                 {
                                     config.output =
@@ -448,43 +448,33 @@
                                                                 DIRECTORY = config.inputs.check.directory ;
                                                                 INVOCATIONS_EXIT_CODE = builtins.toString config.inputs.check.errors.invocations ;
                                                                 INVOCATIONS_FILE = builtins.toFile "invocations.json" ( builtins.toJSON ( builtins.map ( invocation :  invocation // { standard-error = builtins.fromJSON invocation.standard-error ; standard-output = "" ; status = config.inputs.errors.planned ; } ) config.inputs.check.invocations ) ) ;
+                                                                PRODUCER = producer ;
                                                                 STANDARD_ERROR_EXIT_CODE = builtins.toString config.inputs.check.errors.standard-error ;
                                                             } ;
                                                         runtimeInputs = [ implementation config.inputs.check.packages.coreutils config.inputs.check.packages.jq ] ;
                                                         text =
                                                             ''
-                                                                readonly ARGUMENTS_EXIT_CODE DIRECTORY INVOCATIONS_FILE STANDARD_ERROR_EXIT_CODE
+                                                                readonly ARGUMENTS_EXIT_CODE DIRECTORY INVOCATIONS_FILE PRODUCER STANDARD_ERROR_EXIT_CODE
                                                                 mkdir --parents "$DIRECTORY"
                                                                 cleanup ( ) {
                                                                     EXIT_CODE="$?"
                                                                     readonly EXIT_CODE
-                                                                    if [[ -f "$DIRECTORY/flag.json" ]] && [[ "$EXIT_CODE" != 0 ]]
-                                                                    then
-                                                                        jq --sort-keys "$DIRECTORY/flag.json" > "$DIRECTORY/flag.json.old"
-                                                                        jq \
-                                                                        --sort-keys \
-                                                                        --argjson EXIT_CODE "$EXIT_CODE" \
-                                                                        --arg INVOCATIONS_FILE "$INVOCATIONS_FILE" \
-                                                                        --arg STAGE old-trap \
-                                                                        '{
-                                                                            "exit-code" : $EXIT_CODE ,
-                                                                            "flag" : . ,
-                                                                            "invocations-file" : $INVOCATIONS_FILE ,
-                                                                            "stage" : $STAGE
-                                                                        }' "$DIRECTORY/flag.json.old" > "$DIRECTORY/flag.json"
-                                                                    elif [[ ! -f "$DIRECTORY/flag.json" ]] && [[ "$EXIT_CODE" != 0 ]]
+                                                                    if [[ "$EXIT_CODE" != 0 ]]
                                                                     then
                                                                         jq \
+                                                                        --compact-output \
                                                                         --null-input \
                                                                         --sort-keys \
                                                                         --argjson EXIT_CODE "$EXIT_CODE" \
                                                                         --arg INVOCATIONS_FILE "$INVOCATIONS_FILE" \
+                                                                        --arg PRODUCER "$PRODUCER" \
                                                                         --arg STAGE new-trap \
                                                                         '{
                                                                             "exit-code" : $EXIT_CODE ,
                                                                             "invocations-file" : $INVOCATIONS_FILE ,
+                                                                            "producer" : $PRODUCER ,
                                                                             "stage" : $STAGE
-                                                                        }' > "$DIRECTORY/flag.json"
+                                                                        }' >> "$DIRECTORY/flag.jsonl"
                                                                     fi
                                                                     if [[ -v STATUS ]]
                                                                     then
@@ -566,6 +556,7 @@
                                                                     --argjson ARGUMENTS "$ARGUMENTS_JSON" \
                                                                     --argjson HAS_STANDARD_INPUT "$HAS_STANDARD_INPUT" \
                                                                     --argjson "INVOCATIONS" "$INVOCATIONS" \
+                                                                    --arg PRODUCER "$PRODUCER" \
                                                                     --arg STAGE main \
                                                                     --rawfile STANDARD_INPUT "$DIRECTORY/standard-input" \
                                                                     --argjson STANDARD_ERROR "$STANDARD_ERROR" \
@@ -573,6 +564,7 @@
                                                                     --argjson STATUS "$STATUS" \
                                                                     '{
                                                                         "invocations" : $INVOCATIONS ,
+                                                                        "producer" : $PRODUCER ,
                                                                         "stage" : $STAGE ,
                                                                         "target" :
                                                                             {
@@ -582,7 +574,7 @@
                                                                                 "standard-input" : ( if $HAS_STANDARD_INPUT then $STANDARD_INPUT else null end ) ,
                                                                                 "status" : $STATUS
                                                                             }
-                                                                    }' > "$DIRECTORY/flag.json"
+                                                                    }' >> "$DIRECTORY/flag.jsonl"
                                                                 fi
                                                             '' ;
                                                     } ;
@@ -605,7 +597,7 @@
                                                             '' ;
                                                     } ;
                                             in if config.inputs.check == null then implementation else check ;
-                                    key = "2528657388471788" ;
+                                    key = builtins.hashString "sha512" ( builtins.concatStringsSep "-" [ producer "3815282323215594" ] ) ;
                                     options =
                                         {
                                             inputs =
@@ -697,7 +689,7 @@
                                                         specialArgs = { inherit pkgs ; } ;
                                                         modules =
                                                             [
-                                                                implementation
+                                                                internal
                                                                 (
                                                                     { ... } :
                                                                         {
@@ -712,7 +704,7 @@
                                                             ] ;
                                                     } ;
                                             in eval.config.output ;
-                                    key = "8517431413735439" ;
+                                    key = builtins.hashString "sha512" ( builtins.concatStringsSep "-" [ producer "7834634244152176" ] ) ;
                                     options =
                                         {
                                             inputs =
@@ -734,11 +726,12 @@
                                             output = lib.mkOption { readOnly = true ; type = lib.types.package ; } ;
                                         } ;
                                 } ;
+                        producer = "1771789697581899" ;
                         in
                             {
                                 check = check ;
+                                checker = checker ;
                                 checks = checks ;
-                                implementation = implementation ;
                                 user = user ;
                             } ;
             } ;
