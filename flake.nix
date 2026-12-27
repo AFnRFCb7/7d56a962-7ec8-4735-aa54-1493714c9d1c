@@ -53,8 +53,11 @@
                                                                                         name = "execute" ;
                                                                                         runtimeEnv =
                                                                                             {
+                                                                                                ARGUMENTS_JSON_FILE = builtins.toFile "arguments.json" ( builtins.toJSON config.inputs.arguments ) ;
                                                                                                 DIRECTORY = config.inputs.directory ;
                                                                                                 FAILURE = builtins.toString config.inputs.failure ;
+                                                                                                HAS_STANDARD_INPUT = if config.inputs.standard-input == null then false else true ;
+                                                                                                STANDARD_INPUT_FILE = if config.inputs.standard-input == null then "" else builtins.toFile "standard-input" config.inputs.standard-input ;
                                                                                             } ;
                                                                                         runtimeInputs =
                                                                                             [
@@ -64,14 +67,31 @@
                                                                                             ] ;
                                                                                         text =
                                                                                             ''
-                                                                                                readonly DIRECTORY FAILURE
-                                                                                                if failure
+                                                                                                readonly ARGUMENTS_JSON_FILE DIRECTORY FAILURE HAS_STANDARD_INPUT STANDARD_INPUT_FILE
+                                                                                                mapfile -t ARGUMENTS < <( jq --raw-output '.[]' < "$ARGUMENTS_JSON_FILE" )
+                                                                                                readonly ARGUMENTS
+                                                                                                if [[ "$HAS_STANDARD_INPUT" == true ]]
                                                                                                 then
-                                                                                                    exit "$FAILURE"
-                                                                                                elif [[ -f "$DIRECTORY/flag.json" ]]
-                                                                                                then
-                                                                                                    jq '.' "$DIRECTORY/flag.json"
-                                                                                                    exit "$FAILURE"
+                                                                                                    if failure "${ "$" }{ARGUMENTS[@]}" < "$STANDARD_INPUT_FILE"
+                                                                                                    then
+                                                                                                        jq --null-input --arg STAGE no-flag '{ "stage" : $STAGE }' >&2
+                                                                                                        exit "$FAILURE"
+                                                                                                    elif [[ -f "$DIRECTORY/flag.json" ]]
+                                                                                                    then
+                                                                                                        jq --arg STAGE flag '{ "stage" : $STAGE , "flag" : . }' "$DIRECTORY/flag.json" >&2
+                                                                                                        exit "$FAILURE"
+                                                                                                    fi
+                                                                                                else
+                                                                                                    exec 0<&-
+                                                                                                    if failure "${ "$" }{ARGUMENTS[@]}"
+                                                                                                    then
+                                                                                                        jq --null-input --arg STAGE no-flag '{ "stage" : $STAGE }' >&2
+                                                                                                        exit "$FAILURE"
+                                                                                                    elif [[ -f "$DIRECTORY/flag.json" ]]
+                                                                                                    then
+                                                                                                        jq --arg STAGE flag '{ "stage" : $STAGE , "flag" : . }' "$DIRECTORY/flag.json" >&2
+                                                                                                        exit "$FAILURE"
+                                                                                                    fi
                                                                                                 fi
                                                                                             '' ;
                                                                                     }
@@ -136,7 +156,103 @@
                                                     ''
                                                         with standard input
                                                     '' ;
+                                                enable = false ;
+                                            }
+                                            {
+                                                check =
+                                                    let
+                                                        eval =
+                                                            lib.evalModules
+                                                                {
+                                                                    specialArgs = { inherit pkgs ; } ;
+                                                                    modules =
+                                                                        [
+                                                                            check
+                                                                            (
+                                                                                { ... } :
+                                                                                    {
+                                                                                        config.inputs =
+                                                                                            {
+                                                                                                arguments = [ "6541338239164389" "6248147861196952" ] ;
+                                                                                                standard-error = builtins.toJSON { arguments = [ "6541338239164389" "6248147861196952" ] ; } ;
+                                                                                                standard-input = null ;
+                                                                                            } ;
+                                                                                    }
+                                                                            )
+                                                                        ] ;
+                                                                } ;
+                                                        in eval.config.output ;
+                                                description =
+                                                    ''
+                                                        without standard input
+                                                    '' ;
                                                 enable = true ;
+                                            }
+                                            {
+                                                check =
+                                                    let
+                                                        eval =
+                                                            lib.evalModules
+                                                                {
+                                                                    specialArgs = { inherit pkgs ; } ;
+                                                                    modules =
+                                                                        [
+                                                                            check
+                                                                            (
+                                                                                { ... } :
+                                                                                    {
+                                                                                        config.inputs =
+                                                                                            {
+                                                                                                arguments = [ "6541338239164389" "6248147861196952" ] ;
+                                                                                                standard-error = builtins.toJSON { arguments = [ "6541338239164389" "6248147861196952" ] ; standard-input = "1197846913783454" ; } ;
+                                                                                                standard-input = "1197846913783454" ;
+                                                                                            } ;
+                                                                                    }
+                                                                            )
+                                                                        ] ;
+                                                                } ;
+                                                        in eval.config.output ;
+                                                description =
+                                                    ''
+                                                        with standard input
+                                                    '' ;
+                                                enable = true ;
+                                            }
+                                            {
+                                                check =
+                                                    let
+                                                        eval =
+                                                            lib.evalModules
+                                                                {
+                                                                    specialArgs = { inherit pkgs ; } ;
+                                                                    modules =
+                                                                        [
+                                                                            check
+                                                                            (
+                                                                                { ... } :
+                                                                                    {
+                                                                                        config.inputs =
+                                                                                            {
+                                                                                                arguments = [ "7635925473192647" "1581886561782891" ] ;
+                                                                                                standard-error = builtins.toJSON { arguments = [ "5216284846931137" "7223376629928364" ] ; } ;
+                                                                                                standard-input = "8622447986992929" ;
+                                                                                            } ;
+                                                                                    }
+                                                                            )
+                                                                        ] ;
+                                                                } ;
+                                                        in eval.config.output ;
+                                                description =
+                                                    ''
+                                                        Verify that execution fails when the observed arguments,
+                                                        standard-error, and standard-input do not match the expected
+                                                        invocation.
+
+                                                        Enabling this test enables one to
+                                                        1. verify that the checks actually do stuff
+                                                        2. see what is supposed to be generated
+                                                    '' ;
+                                                enable = false ;
                                             }
                                         ] ;
                                     key = "7832842669782735" ;
@@ -205,6 +321,7 @@
                                                                                     errors =
                                                                                         {
                                                                                             arguments = lib.mkOption { default = 224 ; type = lib.types.ints.between 210 232 ; } ;
+                                                                                            invocations = lib.mkOption { default = 247 ; type = lib.types.ints.between 233 255 ; } ;
                                                                                             standard-error = lib.mkOption { default = 203 ; type = lib.types.ints.between 187 209 ; } ;
                                                                                         } ;
                                                                                     invocations =
@@ -278,36 +395,50 @@
                                                             {
                                                                 ARGUMENTS_EXIT_CODE = builtins.toString config.inputs.check.errors.arguments ;
                                                                 DIRECTORY = config.inputs.check.directory ;
-                                                                INVOCATIONS = builtins.toFile "invocations.json" ( builtins.toJSON ( builtins.map ( invocation :  invocation // { standard-output = "" ; status = config.inputs.errors.planned ; } ) config.inputs.check.invocations ) ) ;
+                                                                INVOCATIONS_EXIT_CODE = builtins.toString config.inputs.check.errors.invocations ;
+                                                                INVOCATIONS_FILE = builtins.toFile "invocations.json" ( builtins.toJSON ( builtins.map ( invocation :  invocation // { standard-error = builtins.fromJSON invocation.standard-error ; standard-output = "" ; status = config.inputs.errors.planned ; } ) config.inputs.check.invocations ) ) ;
                                                                 STANDARD_ERROR_EXIT_CODE = builtins.toString config.inputs.check.errors.standard-error ;
                                                             } ;
                                                         runtimeInputs = [ implementation config.inputs.check.packages.coreutils config.inputs.check.packages.jq ] ;
                                                         text =
                                                             ''
-                                                                readonly ARGUMENTS_EXIT_CODE DIRECTORY INVOCATIONS STANDARD_ERROR_EXIT_CODE
+                                                                readonly ARGUMENTS_EXIT_CODE DIRECTORY INVOCATIONS_FILE STANDARD_ERROR_EXIT_CODE
                                                                 mkdir --parents "$DIRECTORY"
                                                                 cleanup ( ) {
                                                                     EXIT_CODE="$?"
                                                                     readonly EXIT_CODE
-                                                                    rm --recursive --force "$DIRECTORY"
                                                                     if [[ "$EXIT_CODE" != 0 ]]
                                                                     then
                                                                         jq \
                                                                         --null-input \
                                                                         --sort-keys \
+                                                                        --argjson EXIT_CODE "$EXIT_CODE" \
+                                                                        --argjson INVOCATIONS "$INVOCATIONS" \
+                                                                        --arg STAGE trap \
                                                                         '{
                                                                             "exit-code" : $EXIT_CODE ,
+                                                                            "invocations" : $INVOCATIONS ,
+                                                                            "stage" : $STAGE
                                                                         }' > "$DIRECTORY/flag.json"
                                                                     fi
-                                                                    exit "$EXIT_CODE"
+                                                                    if [[ -n "$STATUS" ]]
+                                                                    then
+                                                                        exit "$STATUS"
+                                                                    elif [[ -n "$EXIT_CODE" ]]
+                                                                    then
+                                                                        exit "$EXIT_CODE"
+                                                                    else
+                                                                        exit 99
+                                                                    fi
                                                                 }
                                                                 trap cleanup EXIT
-                                                                ARGUMENTS_JSON="$( jq --null-input --args --sort-keys '$ARGS.positional' "$0" )" || exit "$ARGUMENTS_EXIT_CODE"
+                                                                ARGUMENTS_JSON="$( jq --null-input --args --sort-keys '$ARGS.positional' "$@" )" || exit "$ARGUMENTS_EXIT_CODE"
                                                                 readonly ARGUMENTS_JSON
                                                                 if [[ -t 0 ]]
                                                                 then
                                                                     HAS_STANDARD_INPUT=false
                                                                     readonly HAS_STANDARD_INPUT
+                                                                    touch "$DIRECTORY/standard-input"
                                                                     if failure "$@" > "$DIRECTORY/standard-output" 2> "$DIRECTORY/standard-error"
                                                                     then
                                                                         STATUS="$?"
@@ -329,12 +460,16 @@
                                                                         readonly STATUS
                                                                     fi
                                                                 fi
+                                                                INVOCATIONS="$( jq '.' "$INVOCATIONS_FILE" )" || exit "$INVOCATIONS_EXIT_CODE"
+                                                                readonly INVOCATIONS
                                                                 STANDARD_ERROR="$( jq '.' "$DIRECTORY/standard-error" )" || exit "$STANDARD_ERROR_EXIT_CODE"
+                                                                readonly STANDARD_ERROR
                                                                 if ! jq \
                                                                     --exit-status \
                                                                     --sort-keys \
                                                                     --argjson ARGUMENTS "$ARGUMENTS_JSON" \
                                                                     --argjson HAS_STANDARD_INPUT "$HAS_STANDARD_INPUT" \
+                                                                    --argjson INVOCATIONS "$INVOCATIONS" \
                                                                     --rawfile STANDARD_INPUT "$DIRECTORY/standard-input" \
                                                                     --argjson STANDARD_ERROR "$STANDARD_ERROR" \
                                                                     --rawfile STANDARD_OUTPUT "$DIRECTORY/standard-output" \
@@ -342,29 +477,35 @@
                                                                     '
                                                                         {
                                                                             "arguments" : $ARGUMENTS ,
-                                                                            "standard-input" : ( if $HAS_STANDARD_INPUT then $STANDARD_INPUT else null end ) ,
                                                                             "standard-error" : $STANDARD_ERROR ,
+                                                                            "standard-input" : ( if $HAS_STANDARD_INPUT then $STANDARD_INPUT else null end ) ,
                                                                             "standard-output" : $STANDARD_OUTPUT ,
                                                                             "status" : $STATUS
-                                                                        } as $observed |
-                                                                        any(.[]; . == $observed)
-                                                                    ' "$INVOCATIONS" > /dev/null 2>&1
+                                                                        } as $observed | any($INVOCATIONS[]; . == $observed)
+                                                                    '
                                                                 then
                                                                     jq \
                                                                     --null-input \
                                                                     --sort-keys \
                                                                     --argjson ARGUMENTS "$ARGUMENTS_JSON" \
                                                                     --argjson HAS_STANDARD_INPUT "$HAS_STANDARD_INPUT" \
+                                                                    --argjson "INVOCATIONS" "$INVOCATIONS" \
+                                                                    --arg STAGE main \
                                                                     --rawfile STANDARD_INPUT "$DIRECTORY/standard-input" \
                                                                     --argjson STANDARD_ERROR "$STANDARD_ERROR" \
                                                                     --rawfile STANDARD_OUTPUT "$DIRECTORY/standard-output" \
                                                                     --argjson STATUS "$STATUS" \
                                                                     '{
-                                                                        "arguments" : $ARGUMENTS ,
-                                                                        "standard-input" : ( if $HAS_STANDARD_INPUT then $STANDARD_INPUT else null end ) ,
-                                                                        "standard-error" : $STANDARD_ERROR ,
-                                                                        "standard-output" $STANDARD_OUTPUT ,
-                                                                        "status" : $STATUS"
+                                                                        "invocations" : $INVOCATIONS ,
+                                                                        "stage" : $STAGE ,
+                                                                        "target" :
+                                                                            {
+                                                                                "arguments" : $ARGUMENTS ,
+                                                                                "standard-output" : $STANDARD_OUTPUT ,
+                                                                                "standard-error" : $STANDARD_ERROR ,
+                                                                                "standard-input" : ( if $HAS_STANDARD_INPUT then $STANDARD_INPUT else null end ) ,
+                                                                                "status" : $STATUS
+                                                                            }
                                                                     }' > "$DIRECTORY/flag.json"
                                                                 fi
                                                             '' ;
@@ -382,11 +523,9 @@
                                                                 then
                                                                     jq --null-input --args --sort-keys '{ "arguments" : $ARGS.positional }' "$@" >&2
                                                                 else
-                                                                    STANDARD_INPUT="$( cat )" || exit 155
-                                                                    readonly STANDARD_INPUT
-                                                                    jq --args --raw-input --slurp --sort-keys '{ "arguments" : $ARGS.positional , "standard-input" : . }' "$@" <<< "$STANDARD_INPUT" >&2
+                                                                    jq --args --raw-input --slurp --sort-keys '{ "arguments" : $ARGS.positional , "standard-input" : . }' "$@" >&2
                                                                 fi
-                                                                exit "$PLANNED"
+                                                                exit "$PLANNED_EXIT_CODE"
                                                             '' ;
                                                     } ;
                                             in if config.inputs.check == null then implementation else check ;
@@ -409,6 +548,7 @@
                                                                                             errors =
                                                                                                 {
                                                                                                     arguments = lib.mkOption { type = lib.types.ints.between 210 232 ; } ;
+                                                                                                    invocations = lib.mkOption { type = lib.types.ints.between 233 255 ; } ;
                                                                                                     standard-error = lib.mkOption { type = lib.types.ints.between 187 209 ; } ;
                                                                                                 } ;
                                                                                             invocations =
