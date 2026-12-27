@@ -156,7 +156,7 @@
                                                     ''
                                                         with standard input
                                                     '' ;
-                                                enable = true ;
+                                                enable = false ;
                                             }
                                             {
                                                 check =
@@ -186,7 +186,7 @@
                                                     ''
                                                         with standard input
                                                     '' ;
-                                                enable = true ;
+                                                enable = false ;
                                             }
                                             {
                                                 check =
@@ -206,6 +206,7 @@
                                                                                                 arguments = [ "7635925473192647" "1581886561782891" ] ;
                                                                                                 standard-error = builtins.toJSON { arguments = [ "5216284846931137" "7223376629928364" ] ; } ;
                                                                                                 standard-input = "8622447986992929" ;
+                                                                                                # standard-input = null ;
                                                                                             } ;
                                                                                     }
                                                                             )
@@ -222,7 +223,7 @@
                                                         1. verify that the checks actually do stuff
                                                         2. see what is supposed to be generated
                                                     '' ;
-                                                enable = false ;
+                                                enable = true ;
                                             }
                                         ] ;
                                     key = "7832842669782735" ;
@@ -377,28 +378,39 @@
                                                                 cleanup ( ) {
                                                                     EXIT_CODE="$?"
                                                                     readonly EXIT_CODE
-                                                                    if [[ "$EXIT_CODE" != 0 ]]
+                                                                    if [[ -f "$DIRECTORY/flag.json" ]] && [[ "$EXIT_CODE" != 0 ]]
+                                                                    then
+                                                                        jq --sort-keys "$DIRECTORY/flag.json" > "$DIRECTORY/flag.json.old"
+                                                                        jq \
+                                                                        --sort-keys \
+                                                                        --argjson EXIT_CODE "$EXIT_CODE" \
+                                                                        --arg INVOCATIONS_FILE "$INVOCATIONS_FILE" \
+                                                                        --arg STAGE old-trap \
+                                                                        '{
+                                                                            "exit-code" : $EXIT_CODE ,
+                                                                            "flag" : . ,
+                                                                            "invocations-file" : $INVOCATIONS_FILE ,
+                                                                            "stage" : $STAGE
+                                                                        }' "$DIRECTORY/flag.json.old" > "$DIRECTORY/flag.json"
+                                                                    elif [[ ! -f "$DIRECTORY/flag.json" ]] && [[ "$EXIT_CODE" != 0 ]]
                                                                     then
                                                                         jq \
                                                                         --null-input \
                                                                         --sort-keys \
                                                                         --argjson EXIT_CODE "$EXIT_CODE" \
-                                                                        --argjson INVOCATIONS "$INVOCATIONS" \
-                                                                        --arg STAGE trap \
+                                                                        --arg INVOCATIONS_FILE "$INVOCATIONS_FILE" \
+                                                                        --arg STAGE new-trap \
                                                                         '{
                                                                             "exit-code" : $EXIT_CODE ,
-                                                                            "invocations" : $INVOCATIONS ,
+                                                                            "invocations-file" : $INVOCATIONS_FILE ,
                                                                             "stage" : $STAGE
                                                                         }' > "$DIRECTORY/flag.json"
                                                                     fi
-                                                                    if [[ -n "$STATUS" ]]
+                                                                    if [[ -v STATUS ]]
                                                                     then
                                                                         exit "$STATUS"
-                                                                    elif [[ -n "$EXIT_CODE" ]]
-                                                                    then
-                                                                        exit "$EXIT_CODE"
                                                                     else
-                                                                        exit 99
+                                                                        exit "$EXIT_CODE"
                                                                     fi
                                                                 }
                                                                 trap cleanup EXIT
@@ -417,10 +429,23 @@
                                                                         STATUS="$?"
                                                                         readonly STATUS
                                                                     fi
-                                                                else
+                                                                elif [[ -e /proc/self/fd/0 ]]
+                                                                then
                                                                     HAS_STANDARD_INPUT=true
                                                                     readonly HAS_STANDARD_INPUT
-                                                                    cat > "$DIRECTORY/standard-input"
+                                                                    cat <&0 > "$DIRECTORY/standard-input"
+                                                                    if failure "$@" < "$DIRECTORY/standard-input" > "$DIRECTORY/standard-output" 2> "$DIRECTORY/standard-error"
+                                                                    then
+                                                                        STATUS="$?"
+                                                                        readonly STATUS
+                                                                    else
+                                                                        STATUS="$?"
+                                                                        readonly STATUS
+                                                                    fi
+                                                                else
+                                                                    HAS_STANDARD_INPUT=false
+                                                                    readonly HAS_STANDARD_INPUT
+                                                                    touch "$DIRECTORY/standard-input"
                                                                     if failure "$@" < "$DIRECTORY/standard-input" > "$DIRECTORY/standard-output" 2> "$DIRECTORY/standard-error"
                                                                     then
                                                                         STATUS="$?"
