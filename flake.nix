@@ -8,46 +8,20 @@
                     let
                         check =
                             { config , lib , pkgs , ... } :
-                                let
-                                    directory = "/build/failure/check/${ producer }" ;
-                                    eval =
-                                        lib.evalModules
+                                {
+                                    config.output =
+                                        pkgs.testers.runNixOSTest
                                             {
-                                                specialArgs = { inherit pkgs ; } ;
-                                                modules =
-                                                    [
-                                                        checker
-                                                        (
-                                                            { ... } :
-                                                                {
-                                                                    config.inputs.check =
-                                                                        {
-                                                                            directory = directory ;
-                                                                            invocations =
-                                                                                [
-                                                                                    {
-                                                                                        arguments = config.inputs.arguments ;
-                                                                                        standard-error = config.inputs.standard-error ;
-                                                                                        standard-input = config.inputs.standard-input ;
-                                                                                    }
-                                                                                ] ;
-                                                                        } ;
-                                                                }
-                                                        )
-                                                    ] ;
-                                            } ;
-                                    in
-                                        {
-                                            config.output =
-                                                pkgs.testers.runNixOSTest
-                                                    {
-                                                        name = "check" ;
-                                                        nodes.local =
-                                                            { ... } :
-                                                                {
-                                                                    config.environment.systemPackages =
-                                                                        [
-                                                                            (
+                                                name = "check" ;
+                                                nodes.local =
+                                                    { ... } :
+                                                        {
+                                                            config.environment.systemPackages =
+                                                                [
+                                                                    (
+                                                                        let
+                                                                            directory = "/build/failure/check/${ producer }" ;
+                                                                            in
                                                                                 pkgs.writeShellApplication
                                                                                     {
                                                                                         name = "execute" ;
@@ -63,7 +37,36 @@
                                                                                             [
                                                                                                 pkgs.coreutils
                                                                                                 pkgs.jq
-                                                                                                eval.config.output
+                                                                                                (
+                                                                                                    let
+                                                                                                        eval =
+                                                                                                            lib.evalModules
+                                                                                                                {
+                                                                                                                    specialArgs = { inherit pkgs ; } ;
+                                                                                                                    modules =
+                                                                                                                        [
+                                                                                                                            checker
+                                                                                                                            (
+                                                                                                                                { ... } :
+                                                                                                                                    {
+                                                                                                                                        config.inputs.check =
+                                                                                                                                            {
+                                                                                                                                                directory = directory ;
+                                                                                                                                                invocations =
+                                                                                                                                                    [
+                                                                                                                                                        {
+                                                                                                                                                            arguments = config.inputs.arguments ;
+                                                                                                                                                            standard-error = config.inputs.standard-error ;
+                                                                                                                                                            standard-input = config.inputs.standard-input ;
+                                                                                                                                                        }
+                                                                                                                                                    ] ;
+                                                                                                                                            } ;
+                                                                                                                                    }
+                                                                                                                            )
+                                                                                                                        ] ;
+                                                                                                                } ;
+                                                                                                    in eval.config.output
+                                                                                                )
                                                                                             ] ;
                                                                                         text =
                                                                                             ''
@@ -95,28 +98,28 @@
                                                                                                 fi
                                                                                             '' ;
                                                                                     }
-                                                                            )
-                                                                        ] ;
-                                                                } ;
-                                                        testScript =
-                                                            ''
-                                                                local.wait_for_unit("multi-user.target")
-                                                                ${ if config.inputs.mode == true then ''local.succeed("execute")'' else if config.inputs.mode == false then ''local.fail("execute")'' else "" }
-                                                            '' ;
-                                                    } ;
-                                            key = builtins.hashString "sha512" ( builtins.concatStringsSep "-" [ producer "1841627588338537" ] ) ;
-                                            options =
-                                                {
-                                                    inputs =
-                                                        {
-                                                            arguments = lib.mkOption { type = lib.types.listOf lib.types.str ; } ;
-                                                            mode = lib.mkOption { default = true ; type = lib.types.nullOr lib.types.bool ; } ;
-                                                            standard-error = lib.mkOption { type = lib.types.str ; } ;
-                                                            standard-input = lib.mkOption { type = lib.types.nullOr lib.types.str ; } ;
+                                                                    )
+                                                                ] ;
                                                         } ;
-                                                    output = lib.mkOption { readOnly = true ; type = lib.types.package ; } ;
+                                                testScript =
+                                                    ''
+                                                        local.wait_for_unit("multi-user.target")
+                                                        ${ if config.inputs.mode == true then ''local.succeed("execute")'' else if config.inputs.mode == false then ''local.fail("execute")'' else "" }
+                                                    '' ;
+                                            } ;
+                                    key = builtins.hashString "sha512" ( builtins.concatStringsSep "-" [ producer "1841627588338537" ] ) ;
+                                    options =
+                                        {
+                                            inputs =
+                                                {
+                                                    arguments = lib.mkOption { type = lib.types.listOf lib.types.str ; } ;
+                                                    mode = lib.mkOption { default = true ; type = lib.types.nullOr lib.types.bool ; } ;
+                                                    standard-error = lib.mkOption { type = lib.types.str ; } ;
+                                                    standard-input = lib.mkOption { type = lib.types.nullOr lib.types.str ; } ;
                                                 } ;
+                                            output = lib.mkOption { readOnly = true ; type = lib.types.package ; } ;
                                         } ;
+                                } ;
                         checks =
                             { lib , pkgs , ... } :
                                 {
