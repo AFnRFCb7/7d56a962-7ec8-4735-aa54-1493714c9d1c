@@ -55,7 +55,7 @@
                                                                                             {
                                                                                                 ARGUMENTS_JSON_FILE = builtins.toFile "arguments.json" ( builtins.toJSON config.inputs.arguments ) ;
                                                                                                 DIRECTORY = config.inputs.directory ;
-                                                                                                FAILURE = builtins.toString config.inputs.failure ;
+                                                                                                FAILURE = builtins.toString 246 ;
                                                                                                 HAS_STANDARD_INPUT = if config.inputs.standard-input == null then "false" else "true" ;
                                                                                                 STANDARD_INPUT_FILE = if config.inputs.standard-input == null then "" else builtins.toFile "standard-input" config.inputs.standard-input ;
                                                                                             } ;
@@ -111,7 +111,6 @@
                                                         {
                                                             arguments = lib.mkOption { type = lib.types.listOf lib.types.str ; } ;
                                                             directory = lib.mkOption { default = "/build/checker/failure" ; type = lib.types.str ; } ;
-                                                            failure = lib.mkOption { default = 246 ; type = lib.types.ints.between 233 255 ; } ;
                                                             mode = lib.mkOption { default = true ; type = lib.types.nullOr lib.types.bool ; } ;
                                                             packages =
                                                                 {
