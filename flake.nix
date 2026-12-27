@@ -120,6 +120,110 @@
                                             output = lib.mkOption { readOnly = true ; type = lib.types.package ; } ;
                                         } ;
                                 } ;
+                        checker =
+                            { config , lib , pkgs , ... } :
+                                {
+                                    config.output =
+                                        let
+                                            eval =
+                                                lib.evalModules
+                                                    {
+                                                        specialArgs = { inherit pkgs ; } ;
+                                                        modules =
+                                                            [
+                                                                internal
+                                                                (
+                                                                    { ... } :
+                                                                        {
+                                                                            config.inputs =
+                                                                                {
+                                                                                    check = config.inputs.check ;
+                                                                                    errors = config.inputs.errors ;
+                                                                                    packages = config.inputs.packages ;
+                                                                                } ;
+                                                                        }
+                                                                )
+                                                            ] ;
+                                                    } ;
+                                            in eval.config.output ;
+                                    key = builtins.hashString "sha512" ( builtins.concatStringsSep "-" [ producer "7814144138342526" ] ) ;
+                                    options =
+                                        {
+                                            inputs =
+                                                {
+                                                    check =
+                                                        lib.mkOption
+                                                            {
+                                                                type =
+                                                                    lib.types.submodule
+                                                                        {
+                                                                            options =
+                                                                                {
+                                                                                    directory = lib.mkOption { default = "/build/checker/failure" ; type = lib.types.str ; } ;
+                                                                                    errors =
+                                                                                        {
+                                                                                            arguments = lib.mkOption { default = 224 ; type = lib.types.ints.between 210 232 ; } ;
+                                                                                            invocations = lib.mkOption { default = 247 ; type = lib.types.ints.between 233 255 ; } ;
+                                                                                            standard-error = lib.mkOption { default = 203 ; type = lib.types.ints.between 187 209 ; } ;
+                                                                                        } ;
+                                                                                    invocations =
+                                                                                        lib.mkOption
+                                                                                            {
+                                                                                                type =
+                                                                                                    let
+                                                                                                        type =
+                                                                                                            lib.types.submodule
+                                                                                                                {
+                                                                                                                    options =
+                                                                                                                        {
+                                                                                                                            arguments = lib.mkOption { type = lib.types.listOf lib.types.str ; } ;
+                                                                                                                            standard-error = lib.mkOption { type = lib.types.str ; } ;
+                                                                                                                            standard-input = lib.mkOption { type = lib.types.nullOr lib.types.str ; } ;
+                                                                                                                        } ;
+                                                                                                                } ;
+                                                                                                        in
+                                                                                                            lib.types.addCheck
+                                                                                                                ( lib.types.listOf type )
+                                                                                                                (
+                                                                                                                    invocations :
+                                                                                                                        builtins.length invocations ==
+                                                                                                                            builtins.length
+                                                                                                                                (
+                                                                                                                                    lib.unique
+                                                                                                                                        (
+                                                                                                                                            builtins.map
+                                                                                                                                                (
+                                                                                                                                                    invocation :
+                                                                                                                                                        {
+                                                                                                                                                            inherit ( invocation ) arguments standard-input ;
+                                                                                                                                                        }
+                                                                                                                                                )
+                                                                                                                                                invocations
+                                                                                                                                        )
+                                                                                                                                )
+                                                                                                                ) ;
+                                                                                            } ;
+                                                                                    packages =
+                                                                                        {
+                                                                                            coreutils = lib.mkOption { default = pkgs.coreutils ; type = lib.types.package ; } ;
+                                                                                            jq = lib.mkOption { default = pkgs.jq ; type = lib.types.package ; } ;
+                                                                                        } ;
+                                                                                } ;
+                                                                        } ;
+                                                            } ;
+                                                    errors =
+                                                        {
+                                                            planned = lib.mkOption { default = 149 ; type = lib.types.ints.between 141 163 ; } ;
+                                                        } ;
+                                                    packages =
+                                                        {
+                                                            coreutils = lib.mkOption { default = pkgs.coreutils ; type = lib.types.package ; } ;
+                                                            jq = lib.mkOption { default = pkgs.jq ; type = lib.types.package ; } ;
+                                                        } ;
+                                                } ;
+                                            output = lib.mkOption { readOnly = true ; type = lib.types.package ; } ;
+                                        } ;
+                                } ;
                         checks =
                             { lib , pkgs , ... } :
                                 {
@@ -323,110 +427,6 @@
                                                                         } ;
                                                                 in lib.types.listOf type ;
                                                     } ;
-                                        } ;
-                                } ;
-                        checker =
-                            { config , lib , pkgs , ... } :
-                                {
-                                    config.output =
-                                        let
-                                            eval =
-                                                lib.evalModules
-                                                    {
-                                                        specialArgs = { inherit pkgs ; } ;
-                                                        modules =
-                                                            [
-                                                                internal
-                                                                (
-                                                                    { ... } :
-                                                                        {
-                                                                            config.inputs =
-                                                                                {
-                                                                                    check = config.inputs.check ;
-                                                                                    errors = config.inputs.errors ;
-                                                                                    packages = config.inputs.packages ;
-                                                                                } ;
-                                                                        }
-                                                                )
-                                                            ] ;
-                                                    } ;
-                                            in eval.config.output ;
-                                    key = builtins.hashString "sha512" ( builtins.concatStringsSep "-" [ producer "7814144138342526" ] ) ;
-                                    options =
-                                        {
-                                            inputs =
-                                                {
-                                                    check =
-                                                        lib.mkOption
-                                                            {
-                                                                type =
-                                                                    lib.types.submodule
-                                                                        {
-                                                                            options =
-                                                                                {
-                                                                                    directory = lib.mkOption { default = "/build/checker/failure" ; type = lib.types.str ; } ;
-                                                                                    errors =
-                                                                                        {
-                                                                                            arguments = lib.mkOption { default = 224 ; type = lib.types.ints.between 210 232 ; } ;
-                                                                                            invocations = lib.mkOption { default = 247 ; type = lib.types.ints.between 233 255 ; } ;
-                                                                                            standard-error = lib.mkOption { default = 203 ; type = lib.types.ints.between 187 209 ; } ;
-                                                                                        } ;
-                                                                                    invocations =
-                                                                                        lib.mkOption
-                                                                                            {
-                                                                                                type =
-                                                                                                    let
-                                                                                                        type =
-                                                                                                            lib.types.submodule
-                                                                                                                {
-                                                                                                                    options =
-                                                                                                                        {
-                                                                                                                            arguments = lib.mkOption { type = lib.types.listOf lib.types.str ; } ;
-                                                                                                                            standard-error = lib.mkOption { type = lib.types.str ; } ;
-                                                                                                                            standard-input = lib.mkOption { type = lib.types.nullOr lib.types.str ; } ;
-                                                                                                                        } ;
-                                                                                                                } ;
-                                                                                                        in
-                                                                                                            lib.types.addCheck
-                                                                                                                ( lib.types.listOf type )
-                                                                                                                (
-                                                                                                                    invocations :
-                                                                                                                        builtins.length invocations ==
-                                                                                                                            builtins.length
-                                                                                                                                (
-                                                                                                                                    lib.unique
-                                                                                                                                        (
-                                                                                                                                            builtins.map
-                                                                                                                                                (
-                                                                                                                                                    invocation :
-                                                                                                                                                        {
-                                                                                                                                                            inherit ( invocation ) arguments standard-input ;
-                                                                                                                                                        }
-                                                                                                                                                )
-                                                                                                                                                invocations
-                                                                                                                                        )
-                                                                                                                                )
-                                                                                                                ) ;
-                                                                                            } ;
-                                                                                    packages =
-                                                                                        {
-                                                                                            coreutils = lib.mkOption { default = pkgs.coreutils ; type = lib.types.package ; } ;
-                                                                                            jq = lib.mkOption { default = pkgs.jq ; type = lib.types.package ; } ;
-                                                                                        } ;
-                                                                                } ;
-                                                                        } ;
-                                                            } ;
-                                                    errors =
-                                                        {
-                                                            planned = lib.mkOption { default = 149 ; type = lib.types.ints.between 141 163 ; } ;
-                                                        } ;
-                                                    packages =
-                                                        {
-                                                            coreutils = lib.mkOption { default = pkgs.coreutils ; type = lib.types.package ; } ;
-                                                            jq = lib.mkOption { default = pkgs.jq ; type = lib.types.package ; } ;
-                                                        } ;
-                                                } ;
-                                            output = lib.mkOption { readOnly = true ; type = lib.types.package ; } ;
                                         } ;
                                 } ;
                         internal =
