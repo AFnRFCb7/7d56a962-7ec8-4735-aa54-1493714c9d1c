@@ -31,7 +31,6 @@
                                                                                         standard-input = config.inputs.standard-input ;
                                                                                     }
                                                                                 ] ;
-                                                                            packages = config.inputs.packages ;
                                                                         } ;
                                                                 }
                                                         )
@@ -62,8 +61,8 @@
                                                                                             } ;
                                                                                         runtimeInputs =
                                                                                             [
-                                                                                                config.inputs.packages.coreutils
-                                                                                                config.inputs.packages.jq
+                                                                                                pkgs.coreutils
+                                                                                                pkgs.jq
                                                                                                 eval.config.output
                                                                                             ] ;
                                                                                         text =
@@ -112,11 +111,6 @@
                                                         {
                                                             arguments = lib.mkOption { type = lib.types.listOf lib.types.str ; } ;
                                                             mode = lib.mkOption { default = true ; type = lib.types.nullOr lib.types.bool ; } ;
-                                                            packages =
-                                                                {
-                                                                    coreutils = lib.mkOption { default = pkgs.coreutils ; type = lib.types.package ; } ;
-                                                                    jq = lib.mkOption { default = pkgs.jq ; type = lib.types.package ; } ;
-                                                                } ;
                                                             standard-error = lib.mkOption { type = lib.types.str ; } ;
                                                             standard-input = lib.mkOption { type = lib.types.nullOr lib.types.str ; } ;
                                                         } ;
