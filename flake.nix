@@ -9,6 +9,7 @@
                         check =
                             { config , lib , pkgs , ... } :
                                 let
+                                    directory = "/build/failure/check/${ producer }" ;
                                     eval =
                                         lib.evalModules
                                             {
@@ -21,7 +22,7 @@
                                                                 {
                                                                     config.inputs.check =
                                                                         {
-                                                                            directory = config.inputs.directory ;
+                                                                            directory = directory ;
                                                                             invocations =
                                                                                 [
                                                                                     {
@@ -54,7 +55,7 @@
                                                                                         runtimeEnv =
                                                                                             {
                                                                                                 ARGUMENTS_JSON_FILE = builtins.toFile "arguments.json" ( builtins.toJSON config.inputs.arguments ) ;
-                                                                                                DIRECTORY = config.inputs.directory ;
+                                                                                                DIRECTORY = directory ;
                                                                                                 FAILURE = builtins.toString 246 ;
                                                                                                 HAS_STANDARD_INPUT = if config.inputs.standard-input == null then "false" else "true" ;
                                                                                                 STANDARD_INPUT_FILE = if config.inputs.standard-input == null then "" else builtins.toFile "standard-input" config.inputs.standard-input ;
@@ -110,7 +111,6 @@
                                                     inputs =
                                                         {
                                                             arguments = lib.mkOption { type = lib.types.listOf lib.types.str ; } ;
-                                                            directory = lib.mkOption { default = "/build/checker/failure" ; type = lib.types.str ; } ;
                                                             mode = lib.mkOption { default = true ; type = lib.types.nullOr lib.types.bool ; } ;
                                                             packages =
                                                                 {
