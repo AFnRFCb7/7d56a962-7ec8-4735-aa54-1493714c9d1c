@@ -156,36 +156,6 @@
                                                     ''
                                                         with standard input
                                                     '' ;
-                                                enable = false ;
-                                            }
-                                            {
-                                                check =
-                                                    let
-                                                        eval =
-                                                            lib.evalModules
-                                                                {
-                                                                    specialArgs = { inherit pkgs ; } ;
-                                                                    modules =
-                                                                        [
-                                                                            check
-                                                                            (
-                                                                                { ... } :
-                                                                                    {
-                                                                                        config.inputs =
-                                                                                            {
-                                                                                                arguments = [ "6541338239164389" "6248147861196952" ] ;
-                                                                                                standard-error = builtins.toJSON { arguments = [ "6541338239164389" "6248147861196952" ] ; } ;
-                                                                                                standard-input = null ;
-                                                                                            } ;
-                                                                                    }
-                                                                            )
-                                                                        ] ;
-                                                                } ;
-                                                        in eval.config.output ;
-                                                description =
-                                                    ''
-                                                        without standard input
-                                                    '' ;
                                                 enable = true ;
                                             }
                                             {
