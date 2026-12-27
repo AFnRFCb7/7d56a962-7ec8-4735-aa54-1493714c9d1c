@@ -56,7 +56,7 @@
                                                                                                 ARGUMENTS_JSON_FILE = builtins.toFile "arguments.json" ( builtins.toJSON config.inputs.arguments ) ;
                                                                                                 DIRECTORY = config.inputs.directory ;
                                                                                                 FAILURE = builtins.toString config.inputs.failure ;
-                                                                                                HAS_STANDARD_INPUT = if config.inputs.standard-input == null then false else true ;
+                                                                                                HAS_STANDARD_INPUT = if config.inputs.standard-input == null then "false" else "true" ;
                                                                                                 STANDARD_INPUT_FILE = if config.inputs.standard-input == null then "" else builtins.toFile "standard-input" config.inputs.standard-input ;
                                                                                             } ;
                                                                                         runtimeInputs =
@@ -156,7 +156,7 @@
                                                     ''
                                                         with standard input
                                                     '' ;
-                                                enable = false ;
+                                                enable = true ;
                                             }
                                             {
                                                 check =
@@ -186,7 +186,7 @@
                                                     ''
                                                         with standard input
                                                     '' ;
-                                                enable = false ;
+                                                enable = true ;
                                             }
                                             {
                                                 check =
@@ -206,7 +206,6 @@
                                                                                                 arguments = [ "7635925473192647" "1581886561782891" ] ;
                                                                                                 standard-error = builtins.toJSON { arguments = [ "5216284846931137" "7223376629928364" ] ; } ;
                                                                                                 standard-input = "8622447986992929" ;
-                                                                                                # standard-input = null ;
                                                                                             } ;
                                                                                     }
                                                                             )
@@ -219,11 +218,92 @@
                                                         standard-error, and standard-input do not match the expected
                                                         invocation.
 
+                                                        We give the test standard input.
+                                                        it expects no standard input.
+
                                                         Enabling this test enables one to
                                                         1. verify that the checks actually do stuff
                                                         2. see what is supposed to be generated
                                                     '' ;
-                                                enable = true ;
+                                                enable = false ;
+                                            }
+                                            {
+                                                check =
+                                                    let
+                                                        eval =
+                                                            lib.evalModules
+                                                                {
+                                                                    specialArgs = { inherit pkgs ; } ;
+                                                                    modules =
+                                                                        [
+                                                                            check
+                                                                            (
+                                                                                { ... } :
+                                                                                    {
+                                                                                        config.inputs =
+                                                                                            {
+                                                                                                arguments = [ "6715217338915877" "6625568541898981" ] ;
+                                                                                                standard-error = builtins.toJSON { arguments = [ "8224687523435132" "6482614695292339" ] ; standard-input = "7983639688771259" ; } ;
+                                                                                                standard-input = null ;
+                                                                                            } ;
+                                                                                    }
+                                                                            )
+                                                                        ] ;
+                                                                } ;
+                                                        in eval.config.output ;
+                                                description =
+                                                    ''
+                                                        Verify that execution fails when the observed arguments,
+                                                        standard-error, and standard-input do not match the expected
+                                                        invocation.
+
+                                                        We do not give the test standard input.
+                                                        it expects standard input.
+
+                                                        Enabling this test enables one to
+                                                        1. verify that the checks actually do stuff
+                                                        2. see what is supposed to be generated
+                                                    '' ;
+                                                enable = false ;
+                                            }
+                                            {
+                                                check =
+                                                    let
+                                                        eval =
+                                                            lib.evalModules
+                                                                {
+                                                                    specialArgs = { inherit pkgs ; } ;
+                                                                    modules =
+                                                                        [
+                                                                            check
+                                                                            (
+                                                                                { ... } :
+                                                                                    {
+                                                                                        config.inputs =
+                                                                                            {
+                                                                                                arguments = [ "3268182464231623" "7235655536541688" ] ;
+                                                                                                standard-error = builtins.toJSON { arguments = [ "7769365162772387" "1132583834751227" ] ; standard-input = "2437774715659432" ; } ;
+                                                                                                standard-input = "5459936714974857" ;
+                                                                                            } ;
+                                                                                    }
+                                                                            )
+                                                                        ] ;
+                                                                } ;
+                                                        in eval.config.output ;
+                                                description =
+                                                    ''
+                                                        Verify that execution fails when the observed arguments,
+                                                        standard-error, and standard-input do not match the expected
+                                                        invocation.
+
+                                                        We give the test standard input.
+                                                        it expects no standard input.
+
+                                                        Enabling this test enables one to
+                                                        1. verify that the checks actually do stuff
+                                                        2. see what is supposed to be generated
+                                                    '' ;
+                                                enable = false ;
                                             }
                                         ] ;
                                     key = "7832842669782735" ;
@@ -460,6 +540,7 @@
                                                                 STANDARD_ERROR="$( jq '.' "$DIRECTORY/standard-error" )" || exit "$STANDARD_ERROR_EXIT_CODE"
                                                                 readonly STANDARD_ERROR
                                                                 if ! jq \
+                                                                    --null-input \
                                                                     --exit-status \
                                                                     --sort-keys \
                                                                     --argjson ARGUMENTS "$ARGUMENTS_JSON" \
