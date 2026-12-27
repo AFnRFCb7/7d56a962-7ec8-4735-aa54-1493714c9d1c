@@ -101,7 +101,7 @@
                                                         testScript =
                                                             ''
                                                                 local.wait_for_unit("multi-user.target")
-                                                                local.succeed("execute")
+                                                                ${ if config.inputs.mode == true then ''local.succeed("execute")'' else if config.inputs.mode == false then ''local.fail("execute")'' else "" }
                                                             '' ;
                                                     } ;
                                             key = "5274872736828332" ;
@@ -112,6 +112,7 @@
                                                             arguments = lib.mkOption { type = lib.types.listOf lib.types.str ; } ;
                                                             directory = lib.mkOption { default = "/build/checker/failure" ; type = lib.types.str ; } ;
                                                             failure = lib.mkOption { default = 246 ; type = lib.types.ints.between 233 255 ; } ;
+                                                            mode = lib.mkOption { default = true ; type = lib.types.nullOr lib.types.bool ; } ;
                                                             packages =
                                                                 {
                                                                     coreutils = lib.mkOption { default = pkgs.coreutils ; type = lib.types.package ; } ;
@@ -144,6 +145,7 @@
                                                                                         config.inputs =
                                                                                             {
                                                                                                 arguments = [ "2414547739794287" "1471268797685419" ] ;
+                                                                                                mode = true ;
                                                                                                 standard-error = builtins.toJSON { arguments = [ "2414547739794287" "1471268797685419" ] ; standard-input = "1944477394464994" ; } ;
                                                                                                 standard-input = "1944477394464994" ;
                                                                                             } ;
@@ -156,7 +158,6 @@
                                                     ''
                                                         with standard input
                                                     '' ;
-                                                enable = true ;
                                             }
                                             {
                                                 check =
@@ -174,6 +175,7 @@
                                                                                         config.inputs =
                                                                                             {
                                                                                                 arguments = [ "6541338239164389" "6248147861196952" ] ;
+                                                                                                mode = true ;
                                                                                                 standard-error = builtins.toJSON { arguments = [ "6541338239164389" "6248147861196952" ] ; standard-input = "1197846913783454" ; } ;
                                                                                                 standard-input = "1197846913783454" ;
                                                                                             } ;
@@ -186,7 +188,6 @@
                                                     ''
                                                         with standard input
                                                     '' ;
-                                                enable = true ;
                                             }
                                             {
                                                 check =
@@ -204,6 +205,7 @@
                                                                                         config.inputs =
                                                                                             {
                                                                                                 arguments = [ "7635925473192647" "1581886561782891" ] ;
+                                                                                                mode = false ;
                                                                                                 standard-error = builtins.toJSON { arguments = [ "5216284846931137" "7223376629928364" ] ; } ;
                                                                                                 standard-input = "8622447986992929" ;
                                                                                             } ;
@@ -225,7 +227,6 @@
                                                         1. verify that the checks actually do stuff
                                                         2. see what is supposed to be generated
                                                     '' ;
-                                                enable = false ;
                                             }
                                             {
                                                 check =
@@ -243,6 +244,7 @@
                                                                                         config.inputs =
                                                                                             {
                                                                                                 arguments = [ "6715217338915877" "6625568541898981" ] ;
+                                                                                                mode = false ;
                                                                                                 standard-error = builtins.toJSON { arguments = [ "8224687523435132" "6482614695292339" ] ; standard-input = "7983639688771259" ; } ;
                                                                                                 standard-input = null ;
                                                                                             } ;
@@ -264,7 +266,6 @@
                                                         1. verify that the checks actually do stuff
                                                         2. see what is supposed to be generated
                                                     '' ;
-                                                enable = false ;
                                             }
                                             {
                                                 check =
@@ -282,6 +283,7 @@
                                                                                         config.inputs =
                                                                                             {
                                                                                                 arguments = [ "3268182464231623" "7235655536541688" ] ;
+                                                                                                mode = false ;
                                                                                                 standard-error = builtins.toJSON { arguments = [ "7769365162772387" "1132583834751227" ] ; standard-input = "2437774715659432" ; } ;
                                                                                                 standard-input = "5459936714974857" ;
                                                                                             } ;
@@ -303,7 +305,6 @@
                                                         1. verify that the checks actually do stuff
                                                         2. see what is supposed to be generated
                                                     '' ;
-                                                enable = false ;
                                             }
                                         ] ;
                                     key = "7832842669782735" ;
@@ -322,7 +323,6 @@
                                                                                 {
                                                                                     check = lib.mkOption { type = lib.types.package ; } ;
                                                                                     description = lib.mkOption { type = lib.types.str ; } ;
-                                                                                    enable = lib.mkOption { type = lib.types.bool ; } ;
                                                                                 } ;
                                                                         } ;
                                                                 in lib.types.listOf type ;
