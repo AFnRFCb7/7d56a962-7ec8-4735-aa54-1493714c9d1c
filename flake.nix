@@ -701,13 +701,7 @@
                                         {
                                             inputs =
                                                 {
-                                                    errors =
-                                                        {
-                                                            type =
-                                                                {
-                                                                    planned = lib.mkOption { default = 158 ; type = lib.types.ints.between 141 163 ; } ;
-                                                                } ;
-                                                        } ;
+                                                    errors.planned = lib.mkOption { default = 158 ; type = lib.types.ints.between 141 163 ; } ;
                                                     packages =
                                                         {
                                                             coreutils = lib.mkOption { default = pkgs.coreutils ; type = lib.types.package ; } ;
