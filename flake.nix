@@ -107,7 +107,7 @@
                                                         ${ if config.inputs.mode == true then ''local.succeed("execute")'' else if config.inputs.mode == false then ''local.fail("execute")'' else "" }
                                                     '' ;
                                             } ;
-                                    key = builtins.hashString "sha512" ( builtins.concatStringsSep "-" [ producer "1841627588338537" ] ) ;
+                                    key = builtins.hashString "sha512" ( builtins.concatStringsSep "-" [ producer "check" ] ) ;
                                     options =
                                         {
                                             inputs =
@@ -146,7 +146,7 @@
                                                             ] ;
                                                     } ;
                                             in eval.config.output ;
-                                    key = builtins.hashString "sha512" ( builtins.concatStringsSep "-" [ producer "7814144138342526" ] ) ;
+                                    key = builtins.hashString "sha512" ( builtins.concatStringsSep "-" [ producer "checker" ] ) ;
                                     options =
                                         {
                                             inputs =
@@ -407,7 +407,7 @@
                                                     '' ;
                                             }
                                         ] ;
-                                    key = builtins.hashString "sha512" ( builtins.concatStringsSep "-" [ producer "9589137586852663" ] ) ;
+                                    key = builtins.hashString "sha512" ( builtins.concatStringsSep "-" [ producer "checks" ] ) ;
                                     options =
                                         {
                                             output =
@@ -589,7 +589,7 @@
                                                             '' ;
                                                     } ;
                                             in if config.inputs.check == null then implementation else check ;
-                                    key = builtins.hashString "sha512" ( builtins.concatStringsSep "-" [ producer "3815282323215594" ] ) ;
+                                    key = builtins.hashString "sha512" ( builtins.concatStringsSep "-" [ producer "internal" ] ) ;
                                     options =
                                         {
                                             inputs =
@@ -696,19 +696,18 @@
                                                             ] ;
                                                     } ;
                                             in eval.config.output ;
-                                    key = builtins.hashString "sha512" ( builtins.concatStringsSep "-" [ producer "7834634244152176" ] ) ;
+                                    key = builtins.hashString "sha512" ( builtins.concatStringsSep "-" [ producer "user" ] ) ;
                                     options =
                                         {
                                             inputs =
                                                 {
                                                     errors =
-                                                        lib.mkOption
-                                                            {
-                                                                type =
-                                                                    {
-                                                                        planned = lib.mkOption { default = 158 ; type = lib.types.ints.between 141 163 ; } ;
-                                                                    } ;
-                                                            } ;
+                                                        {
+                                                            type =
+                                                                {
+                                                                    planned = lib.mkOption { default = 158 ; type = lib.types.ints.between 141 163 ; } ;
+                                                                } ;
+                                                        } ;
                                                     packages =
                                                         {
                                                             coreutils = lib.mkOption { default = pkgs.coreutils ; type = lib.types.package ; } ;
@@ -718,7 +717,7 @@
                                             output = lib.mkOption { readOnly = true ; type = lib.types.package ; } ;
                                         } ;
                                 } ;
-                        producer = "1771789697581899" ;
+                        producer = "4282913718834538" ;
                         in
                             {
                                 check = check ;
