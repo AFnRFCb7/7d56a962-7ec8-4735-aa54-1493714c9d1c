@@ -715,12 +715,6 @@
                                         } ;
                                 } ;
                         producer = "4282913718834538" ;
-                        in
-                            {
-                                check = check ;
-                                checker = checker ;
-                                checks = checks ;
-                                user = user ;
-                            } ;
+                        in { inherit check checker checks user ; } ;
             } ;
 }
