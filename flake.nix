@@ -539,7 +539,7 @@
                                                                             "standard-output" : $STANDARD_OUTPUT ,
                                                                             "status" : $STATUS
                                                                         } as $observed | any($INVOCATIONS[]; . == $observed)
-                                                                    '
+                                                                    ' > /dev/null 2>&1
                                                                 then
                                                                     jq \
                                                                     --null-input \
