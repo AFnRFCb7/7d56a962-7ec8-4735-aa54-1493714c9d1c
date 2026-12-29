@@ -79,22 +79,24 @@
                                                                                                     then
                                                                                                         jq --null-input --arg STAGE no-failure-standard-input '{ "stage" : $STAGE }' >&2
                                                                                                         exit "$FAILURE"
-                                                                                                    elif [[ -f "$DIRECTORY/flag.jsonl" ]]
-                                                                                                    then
-                                                                                                        jq --arg STAGE flag '{ "stage" : $STAGE , "flag" : . }' "$DIRECTORY/flag.jsonl" >&2
-                                                                                                        exit "$FAILURE"
                                                                                                     fi
                                                                                                 else
                                                                                                     exec 0<&-
                                                                                                     if failure "${ "$" }{ARGUMENTS[@]}"
                                                                                                     then
-                                                                                                        jq --null-input --arg STAGE no-failure-no-standard-input '{ "stage" : $STAGE }' >&2
-                                                                                                        exit "$FAILURE"
-                                                                                                    elif [[ -f "$DIRECTORY/flag.jsonl" ]]
-                                                                                                    then
-                                                                                                        jq --arg STAGE flag '{ "stage" : $STAGE , "flag" : . }' "$DIRECTORY/flag.jsonl" >&2
+                                                                                                        jq --null-input '.' >&2
                                                                                                         exit "$FAILURE"
                                                                                                     fi
+                                                                                                fi
+                                                                                                DIAGNOSTIC_FILES=()
+                                                                                                while IFS= read -r FILE
+                                                                                                do
+                                                                                                    DIAGNOSTIC_FILES+=( "$FILE" )
+                                                                                                done < <( find "$DIRECTORY/unique" -mindepth 2 -maxdepth 2 -type f -name flag.jsonl )
+                                                                                                if (( ${ "$" }{#DIAGNOSTIC_FILES[@]} > 0 ))
+                                                                                                then
+                                                                                                    jq --slurp '.' "${ "$" }{DIAGNOSTIC_FILES[@]}" >&2
+                                                                                                    exit "$FAILURE"
                                                                                                 fi
                                                                                             '' ;
                                                                                     }
@@ -451,7 +453,13 @@
                                                         text =
                                                             ''
                                                                 readonly ARGUMENTS_EXIT_CODE DIRECTORY INVOCATIONS_FILE PRODUCER STANDARD_ERROR_EXIT_CODE
-                                                                mkdir --parents "$DIRECTORY"
+                                                                mkdir --parents "$DIRECTORY/unique"
+                                                                INDEX=0
+                                                                while ! mkdir "$DIRECTORY/unique/$INDEX" 2> /dev/null
+                                                                do
+                                                                    INDEX=$(( INDEX + 1 ))
+                                                                done
+                                                                readonly INDEX
                                                                 cleanup ( ) {
                                                                     EXIT_CODE="$?"
                                                                     readonly EXIT_CODE
@@ -470,7 +478,7 @@
                                                                             "invocations-file" : $INVOCATIONS_FILE ,
                                                                             "producer" : $PRODUCER ,
                                                                             "stage" : $STAGE
-                                                                        }' >> "$DIRECTORY/flag.jsonl"
+                                                                        }' >> "$DIRECTORY/unique/$INDEX/flag.jsonl"
                                                                     fi
                                                                     if [[ -v STATUS ]]
                                                                     then
@@ -482,19 +490,12 @@
                                                                 trap cleanup EXIT
                                                                 ARGUMENTS_JSON="$( jq --null-input --args --sort-keys '$ARGS.positional' "$@" )" || exit "$ARGUMENTS_EXIT_CODE"
                                                                 readonly ARGUMENTS_JSON
-                                                                mkdir --parents "$DIRECTORY/invocations"
-                                                                INDEX=0
-                                                                while ! mkdir "$DIRECTORY/invocations/$INDEX" 2> /dev/null
-                                                                do
-                                                                    INDEX=$(( INDEX + 1 ))
-                                                                done
-                                                                readonly INDEX
                                                                 if [[ -t 0 ]]
                                                                 then
                                                                     HAS_STANDARD_INPUT=false
                                                                     readonly HAS_STANDARD_INPUT
-                                                                    touch "$DIRECTORY/invocations/$INDEX/standard-input"
-                                                                    if failure "$@" > "$DIRECTORY/invocations/$INDEX/standard-output" 2> "$DIRECTORY/invocations/$INDEX/standard-error"
+                                                                    touch "$DIRECTORY/unique/$INDEX/standard-input"
+                                                                    if failure "$@" > "$DIRECTORY/unique/$INDEX/standard-output" 2> "$DIRECTORY/unique/$INDEX/standard-error"
                                                                     then
                                                                         STATUS="$?"
                                                                         readonly STATUS
@@ -505,8 +506,8 @@
                                                                 else
                                                                     HAS_STANDARD_INPUT=true
                                                                     readonly HAS_STANDARD_INPUT
-                                                                    cat <&0 > "$DIRECTORY/invocations/$INDEX/standard-input"
-                                                                    if failure "$@" < "$DIRECTORY/invocations/$INDEX/standard-input" > "$DIRECTORY/invocations/$INDEX/standard-output" 2> "$DIRECTORY/invocations/$INDEX/standard-error"
+                                                                    cat <&0 > "$DIRECTORY/unique/$INDEX/standard-input"
+                                                                    if failure "$@" < "$DIRECTORY/unique/$INDEX/standard-input" > "$DIRECTORY/unique/$INDEX/standard-output" 2> "$DIRECTORY/unique/$INDEX/standard-error"
                                                                     then
                                                                         STATUS="$?"
                                                                         readonly STATUS
@@ -517,7 +518,7 @@
                                                                 fi
                                                                 INVOCATIONS="$( jq '.' "$INVOCATIONS_FILE" )" || exit "$INVOCATIONS_EXIT_CODE"
                                                                 readonly INVOCATIONS
-                                                                STANDARD_ERROR="$( jq '.' "$DIRECTORY/invocations/$INDEX/standard-error" )" || exit "$STANDARD_ERROR_EXIT_CODE"
+                                                                STANDARD_ERROR="$( jq '.' "$DIRECTORY/unique/$INDEX/standard-error" )" || exit "$STANDARD_ERROR_EXIT_CODE"
                                                                 readonly STANDARD_ERROR
                                                                 if ! jq \
                                                                     --null-input \
@@ -526,9 +527,9 @@
                                                                     --argjson ARGUMENTS "$ARGUMENTS_JSON" \
                                                                     --argjson HAS_STANDARD_INPUT "$HAS_STANDARD_INPUT" \
                                                                     --argjson INVOCATIONS "$INVOCATIONS" \
-                                                                    --rawfile STANDARD_INPUT "$DIRECTORY/invocations/$INDEX/standard-input" \
+                                                                    --rawfile STANDARD_INPUT "$DIRECTORY/unique/$INDEX/standard-input" \
                                                                     --argjson STANDARD_ERROR "$STANDARD_ERROR" \
-                                                                    --rawfile STANDARD_OUTPUT "$DIRECTORY/invocations/$INDEX/standard-output" \
+                                                                    --rawfile STANDARD_OUTPUT "$DIRECTORY/unique/$INDEX/standard-output" \
                                                                     --argjson STATUS "$STATUS" \
                                                                     '
                                                                         {
@@ -549,9 +550,9 @@
                                                                     --argjson "INVOCATIONS" "$INVOCATIONS" \
                                                                     --arg PRODUCER "$PRODUCER" \
                                                                     --arg STAGE main \
-                                                                    --rawfile STANDARD_INPUT "$DIRECTORY/invocations/$INDEX/standard-input" \
+                                                                    --rawfile STANDARD_INPUT "$DIRECTORY/unique/$INDEX/standard-input" \
                                                                     --argjson STANDARD_ERROR "$STANDARD_ERROR" \
-                                                                    --rawfile STANDARD_OUTPUT "$DIRECTORY/invocations/$INDEX/standard-output" \
+                                                                    --rawfile STANDARD_OUTPUT "$DIRECTORY/unique/$INDEX/standard-output" \
                                                                     --argjson STATUS "$STATUS" \
                                                                     '{
                                                                         "index" : $INDEX ,
@@ -566,7 +567,7 @@
                                                                                 "standard-input" : ( if $HAS_STANDARD_INPUT then $STANDARD_INPUT else null end ) ,
                                                                                 "status" : $STATUS
                                                                             }
-                                                                    }' >> "$DIRECTORY/flag.jsonl"
+                                                                    }' >> "$DIRECTORY/unique/$INDEX/flag.jsonl"
                                                                 fi
                                                             '' ;
                                                     } ;
