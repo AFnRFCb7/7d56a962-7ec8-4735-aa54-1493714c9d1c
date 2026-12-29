@@ -480,8 +480,10 @@
                                                                             "stage" : $STAGE
                                                                         }' >> "$DIRECTORY/unique/$INDEX/flag.jsonl"
                                                                     fi
-                                                                    if [[ -v STATUS ]]
+                                                                    if [[ -v STATUS ]] && [[ -f "$DIRECTORY/unique/$INDEX/standard-error" ]] && [[ -f "$DIRECTORY/unique/$INDEX/standard-output" ]]
                                                                     then
+                                                                        cat "$DIRECTORY/unique/$INDEX/standard-output"
+                                                                        cat "$DIRECTORY/unique/$INDEX/standard-error" >&2
                                                                         exit "$STATUS"
                                                                     else
                                                                         exit "$EXIT_CODE"
