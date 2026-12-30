@@ -81,7 +81,6 @@
                                                                                                         exit "$FAILURE"
                                                                                                     fi
                                                                                                 else
-                                                                                                    exec 0<&-
                                                                                                     if failure "${ "$" }{ARGUMENTS[@]}"
                                                                                                     then
                                                                                                         jq --null-input '.' >&2
@@ -176,9 +175,14 @@
                                                                                     directory = lib.mkOption { default = "/build/checker/failure" ; type = lib.types.str ; } ;
                                                                                     errors =
                                                                                         {
-                                                                                            arguments = lib.mkOption { default = 224 ; type = lib.types.ints.between 210 232 ; } ;
-                                                                                            invocations = lib.mkOption { default = 247 ; type = lib.types.ints.between 233 255 ; } ;
-                                                                                            standard-error = lib.mkOption { default = 203 ; type = lib.types.ints.between 187 209 ; } ;
+                                                                                            arguments = lib.mkOption { default = 221 ; type = lib.types.ints.between 210 232 ; } ;
+                                                                                            expected-standard-error = lib.mkOption { default = 103 ; type = lib.types.ints.between 95 117 ; } ;
+                                                                                            expected-status = lib.mkOption { default = 177 ; type = lib.types.ints.between 164 186 ; } ;
+                                                                                            invocations = lib.mkOption { default = 241 ; type = lib.types.ints.between 233 255 ; } ;
+                                                                                            length = lib.mkOption { default = 83 ; type = lib.types.ints.between 72 94 ; } ;
+                                                                                            observed-standard-error = lib.mkOption { default = 17 ; type = lib.types.ints.between 1 25 ; } ;
+                                                                                            observed-standard-output = lib.mkOption { default = 39 ; type = lib.types.ints.between 26 48 ; } ;
+                                                                                            standard-error = lib.mkOption { default = 198 ; type = lib.types.ints.between 187 209 ; } ;
                                                                                         } ;
                                                                                     invocations =
                                                                                         lib.mkOption
@@ -302,8 +306,8 @@
                                                                                             {
                                                                                                 arguments = [ "6541338239164389" "6248147861196952" ] ;
                                                                                                 mode = true ;
-                                                                                                standard-error = { arguments = [ "6541338239164389" "6248147861196952" ] ; standard-input = "1197846913783454" ; } ;
-                                                                                                standard-input = "1197846913783454" ;
+                                                                                                standard-error = { arguments = [ "6541338239164389" "6248147861196952" ] ; } ;
+                                                                                                standard-input = null ;
                                                                                             } ;
                                                                                     }
                                                                             )
@@ -312,7 +316,7 @@
                                                         in eval.config.output ;
                                                 description =
                                                     ''
-                                                        with standard input
+                                                        without standard input
                                                     '' ;
                                             }
                                             {
@@ -468,15 +472,21 @@
                                                             {
                                                                 ARGUMENTS_EXIT_CODE = builtins.toString config.inputs.check.errors.arguments ;
                                                                 DIRECTORY = config.inputs.check.directory ;
+                                                                EXPECTED_STANDARD_ERROR_EXIT_CODE = builtins.toString config.inputs.check.errors.expected-standard-error ;
+                                                                EXPECTED_STANDARD_OUTPUT = "" ;
+                                                                EXPECTED_STATUS_EXIT_CODE = builtins.toString config.inputs.check.errors.expected-status ;
                                                                 INVOCATIONS_EXIT_CODE = builtins.toString config.inputs.check.errors.invocations ;
                                                                 INVOCATIONS_FILE = builtins.toFile "invocations.json" ( builtins.toJSON ( builtins.map ( invocation :  invocation // { standard-error = invocation.standard-error ; standard-output = "" ; status = config.inputs.errors.planned ; } ) config.inputs.check.invocations ) ) ;
+                                                                LENGTH_EXIT_CODE = builtins.toString config.inputs.check.errors.length ;
+                                                                OBSERVED_STANDARD_ERROR_EXIT_CODE = builtins.toString config.inputs.check.errors.observed-standard-error ;
+                                                                OBSERVED_STANDARD_OUTPUT_EXIT_CODE = builtins.toString config.inputs.check.errors.observed-standard-output ;
                                                                 PRODUCER = producer ;
                                                                 STANDARD_ERROR_EXIT_CODE = builtins.toString config.inputs.check.errors.standard-error ;
                                                             } ;
                                                         runtimeInputs = [ implementation config.inputs.check.packages.coreutils config.inputs.check.packages.jq ] ;
                                                         text =
                                                             ''
-                                                                readonly ARGUMENTS_EXIT_CODE DIRECTORY INVOCATIONS_FILE PRODUCER STANDARD_ERROR_EXIT_CODE
+                                                                readonly ARGUMENTS_EXIT_CODE DIRECTORY EXPECTED_STANDARD_ERROR_EXIT_CODE EXPECTED_STANDARD_OUTPUT EXPECTED_STATUS_EXIT_CODE INVOCATIONS_EXIT_CODE INVOCATIONS_FILE LENGTH_EXIT_CODE OBSERVED_STANDARD_ERROR_EXIT_CODE OBSERVED_STANDARD_OUTPUT_EXIT_CODE PRODUCER STANDARD_ERROR_EXIT_CODE
                                                                 mkdir --parents "$DIRECTORY/unique"
                                                                 INDEX=0
                                                                 while ! mkdir "$DIRECTORY/unique/$INDEX" 2> /dev/null
@@ -484,6 +494,7 @@
                                                                     INDEX=$(( INDEX + 1 ))
                                                                 done
                                                                 readonly INDEX
+                                                                # shellcheck disable=SC2317
                                                                 cleanup ( ) {
                                                                     EXIT_CODE="$?"
                                                                     readonly EXIT_CODE
@@ -504,11 +515,9 @@
                                                                             "stage" : $STAGE
                                                                         }' >> "$DIRECTORY/unique/$INDEX/flag.jsonl"
                                                                     fi
-                                                                    if [[ -v STATUS ]] && [[ -f "$DIRECTORY/unique/$INDEX/standard-error" ]] && [[ -f "$DIRECTORY/unique/$INDEX/standard-output" ]]
+                                                                    if [[ -v OBSERVED_STATUS ]]
                                                                     then
-                                                                        cat "$DIRECTORY/unique/$INDEX/standard-output"
-                                                                        cat "$DIRECTORY/unique/$INDEX/standard-error" >&2
-                                                                        exit "$STATUS"
+                                                                        exit "$OBSERVED_STATUS"
                                                                     else
                                                                         exit "$EXIT_CODE"
                                                                     fi
@@ -523,77 +532,137 @@
                                                                     touch "$DIRECTORY/unique/$INDEX/standard-input"
                                                                     if failure "$@" > "$DIRECTORY/unique/$INDEX/standard-output" 2> "$DIRECTORY/unique/$INDEX/standard-error"
                                                                     then
-                                                                        STATUS="$?"
-                                                                        readonly STATUS
+                                                                        OBSERVED_STATUS="$?"
+                                                                        readonly OBSERVED_STATUS
                                                                     else
-                                                                        STATUS="$?"
-                                                                        readonly STATUS
+                                                                        OBSERVED_STATUS="$?"
+                                                                        readonly OBSERVED_STATUS
                                                                     fi
                                                                 else
                                                                     HAS_STANDARD_INPUT=true
                                                                     readonly HAS_STANDARD_INPUT
-                                                                    cat <&0 > "$DIRECTORY/unique/$INDEX/standard-input"
+                                                                    cat > "$DIRECTORY/unique/$INDEX/standard-input"
                                                                     if failure "$@" < "$DIRECTORY/unique/$INDEX/standard-input" > "$DIRECTORY/unique/$INDEX/standard-output" 2> "$DIRECTORY/unique/$INDEX/standard-error"
                                                                     then
-                                                                        STATUS="$?"
-                                                                        readonly STATUS
+                                                                        OBSERVED_STATUS="$?"
+                                                                        readonly OBSERVED_STATUS
                                                                     else
-                                                                        STATUS="$?"
-                                                                        readonly STATUS
+                                                                        OBSERVED_STATUS="$?"
+                                                                        readonly OBSERVED_STATUS
                                                                     fi
                                                                 fi
                                                                 INVOCATIONS="$( jq '.' "$INVOCATIONS_FILE" )" || exit "$INVOCATIONS_EXIT_CODE"
                                                                 readonly INVOCATIONS
-                                                                STANDARD_ERROR="$( jq '.' "$DIRECTORY/unique/$INDEX/standard-error" )" || exit "$STANDARD_ERROR_EXIT_CODE"
-                                                                readonly STANDARD_ERROR
-                                                                if ! jq \
+                                                                OBSERVED_STANDARD_ERROR="$( jq '.' "$DIRECTORY/unique/$INDEX/standard-error" )" || exit "$OBSERVED_STANDARD_ERROR_EXIT_CODE"
+                                                                readonly OBSERVED_STANDARD_ERROR
+                                                                jq \
                                                                     --null-input \
-                                                                    --exit-status \
                                                                     --sort-keys \
                                                                     --argjson ARGUMENTS "$ARGUMENTS_JSON" \
                                                                     --argjson HAS_STANDARD_INPUT "$HAS_STANDARD_INPUT" \
                                                                     --argjson INVOCATIONS "$INVOCATIONS" \
                                                                     --rawfile STANDARD_INPUT "$DIRECTORY/unique/$INDEX/standard-input" \
-                                                                    --argjson STANDARD_ERROR "$STANDARD_ERROR" \
-                                                                    --rawfile STANDARD_OUTPUT "$DIRECTORY/unique/$INDEX/standard-output" \
-                                                                    --argjson STATUS "$STATUS" \
                                                                     '
-                                                                        {
-                                                                            "arguments" : $ARGUMENTS ,
-                                                                            "standard-error" : $STANDARD_ERROR ,
-                                                                            "standard-input" : ( if $HAS_STANDARD_INPUT then $STANDARD_INPUT else null end ) ,
-                                                                            "standard-output" : $STANDARD_OUTPUT ,
-                                                                            "status" : $STATUS
-                                                                        } as $observed | any($INVOCATIONS[]; . == $observed)
-                                                                    ' > /dev/null 2>&1
+                                                                        $INVOCATIONS
+                                                                        | map(
+                                                                            select(
+                                                                                .arguments == $ARGUMENTS
+                                                                                and .["standard-input"] == (
+                                                                                    if $HAS_STANDARD_INPUT then $STANDARD_INPUT else null end
+                                                                                )
+                                                                            )
+                                                                        )
+                                                                    ' > "$DIRECTORY/unique/$INDEX/invocations.json"
+                                                                if [[ -s "$DIRECTORY/unique/$INDEX/standard-output" ]]
                                                                 then
-                                                                    jq \
-                                                                    --null-input \
-                                                                    --sort-keys \
-                                                                    --argjson ARGUMENTS "$ARGUMENTS_JSON" \
-                                                                    --argjson HAS_STANDARD_INPUT "$HAS_STANDARD_INPUT" \
-                                                                    --argjson INDEX "$INDEX" \
-                                                                    --argjson "INVOCATIONS" "$INVOCATIONS" \
-                                                                    --arg PRODUCER "$PRODUCER" \
-                                                                    --arg STAGE main \
-                                                                    --rawfile STANDARD_INPUT "$DIRECTORY/unique/$INDEX/standard-input" \
-                                                                    --argjson STANDARD_ERROR "$STANDARD_ERROR" \
-                                                                    --rawfile STANDARD_OUTPUT "$DIRECTORY/unique/$INDEX/standard-output" \
-                                                                    --argjson STATUS "$STATUS" \
-                                                                    '{
-                                                                        "index" : $INDEX ,
-                                                                        "invocations" : $INVOCATIONS ,
-                                                                        "producer" : $PRODUCER ,
-                                                                        "stage" : $STAGE ,
-                                                                        "target" :
-                                                                            {
+                                                                    HAS_STANDARD_OUTPUT=true
+                                                                    OBSERVED_STANDARD_OUTPUT="$( cat "$DIRECTORY/unique/$INDEX/standard-output" )" || exit "$OBSERVED_STANDARD_OUTPUT_EXIT_CODE"
+                                                                else
+                                                                    HAS_STANDARD_OUTPUT=false
+                                                                    OBSERVED_STANDARD_OUTPUT="$EXPECTED_STANDARD_OUTPUT"
+                                                                fi
+                                                                readonly HAS_STANDARD_OUTPUT OBSERVED_STANDARD_OUTPUT
+                                                                LENGTH="$( jq --raw-output 'length' "$DIRECTORY/unique/$INDEX/invocations.json" )" || exit "$LENGTH_EXIT_CODE"
+                                                                readonly LENGTH
+                                                                if [[ "$LENGTH" == 1 ]]
+                                                                then
+                                                                    EXPECTED_STANDARD_ERROR="$( jq '.[0]["standard-error"]' "$DIRECTORY/unique/$INDEX/invocations.json" )" || exit "$EXPECTED_STANDARD_ERROR_EXIT_CODE"
+                                                                    readonly EXPECTED_STANDARD_ERROR
+                                                                    EXPECTED_STATUS="$( jq '.[0]["status"]' "$DIRECTORY/unique/$INDEX/invocations.json" )" || exit "$EXPECTED_STATUS_EXIT_CODE"
+                                                                    readonly EXPECTED_STATUS
+                                                                    if [[ "$EXPECTED_STANDARD_ERROR" != "$OBSERVED_STANDARD_ERROR" ]] || [[ "$EXPECTED_STANDARD_OUTPUT" != "$OBSERVED_STANDARD_OUTPUT" ]] || [[ "$EXPECTED_STATUS" != "$OBSERVED_STATUS" ]] || [[ "$HAS_STANDARD_OUTPUT" == "true" ]]
+                                                                    then
+                                                                        jq \
+                                                                            --null-input \
+                                                                            --sort-keys \
+                                                                            --argjson ARGUMENTS "$ARGUMENTS_JSON" \
+                                                                            --argjson EXPECTED_STANDARD_ERROR "$EXPECTED_STANDARD_ERROR" \
+                                                                            --arg EXPECTED_STANDARD_OUTPUT "$EXPECTED_STANDARD_OUTPUT" \
+                                                                            --argjson EXPECTED_STATUS "$EXPECTED_STATUS" \
+                                                                            --argjson HAS_STANDARD_INPUT "$HAS_STANDARD_INPUT" \
+                                                                            --argjson HAS_STANDARD_OUTPUT "$HAS_STANDARD_OUTPUT" \
+                                                                            --argjson INDEX "$INDEX" \
+                                                                            --argjson OBSERVED_STANDARD_ERROR "$OBSERVED_STANDARD_ERROR" \
+                                                                            --arg OBSERVED_STANDARD_OUTPUT "$OBSERVED_STANDARD_OUTPUT" \
+                                                                            --argjson OBSERVED_STATUS "$OBSERVED_STATUS" \
+                                                                            --arg PRODUCER "$PRODUCER" \
+                                                                            --arg STAGE main \
+                                                                            --arg "$STANDARD_INPUT" "$STANDARD_INPUT" \
+                                                                            '{
                                                                                 "arguments" : $ARGUMENTS ,
-                                                                                "standard-output" : $STANDARD_OUTPUT ,
-                                                                                "standard-error" : $STANDARD_ERROR ,
+                                                                                "has-standard-output" : $HAS_STANDARD_OUTPUT ,
+                                                                                "index" : $INDEX ,
+                                                                                "producer" : $PRODUCER ,
+                                                                                "stage" : $STAGE ,
                                                                                 "standard-input" : ( if $HAS_STANDARD_INPUT then $STANDARD_INPUT else null end ) ,
-                                                                                "status" : $STATUS
-                                                                            }
-                                                                    }' >> "$DIRECTORY/unique/$INDEX/flag.jsonl"
+                                                                                "expected" :
+                                                                                    {
+                                                                                        "standard-error" : $EXPECTED_STANDARD_ERROR ,
+                                                                                        "standard-output" : $EXPECTED_STANDARD_OUTPUT ,
+                                                                                        "status" : $EXPECTED_STATUS
+                                                                                    } ,
+                                                                                "observed" :
+                                                                                    {
+                                                                                        "standard-error" : $OBSERVED_STANDARD_ERROR ,
+                                                                                        "standard-output" : $OBSERVED_STANDARD_OUTPUT ,
+                                                                                        "status" : $OBSERVED_STATUS
+                                                                                    }
+                                                                            }' >> "$DIRECTORY/unique/$INDEX/flag.jsonl"
+                                                                    fi
+                                                                    printf '%s' "$EXPECTED_STANDARD_ERROR" >&2
+                                                                    printf '%s' "$EXPECTED_STANDARD_OUTPUT"
+                                                                else
+                                                                    jq \
+                                                                        --null-input \
+                                                                        --sort-keys \
+                                                                        --argjson ARGUMENTS "$ARGUMENTS_JSON" \
+                                                                        --argjson HAS_STANDARD_INPUT "$HAS_STANDARD_INPUT" \
+                                                                        --argjson HAS_STANDARD_OUTPUT "$HAS_STANDARD_OUTPUT" \
+                                                                        --argjson INDEX "$INDEX" \
+                                                                        --argjson INVOCATIONS "$INVOCATIONS" \
+                                                                        --argjson OBSERVED_STANDARD_ERROR "$OBSERVED_STANDARD_ERROR" \
+                                                                        --arg OBSERVED_STANDARD_OUTPUT "$OBSERVED_STANDARD_OUTPUT" \
+                                                                        --argjson OBSERVED_STATUS "$OBSERVED_STATUS" \
+                                                                        --arg PRODUCER "$PRODUCER" \
+                                                                        --arg STAGE main \
+                                                                        --arg "$STANDARD_INPUT" "$STANDARD_INPUT" \
+                                                                        '{
+                                                                            "arguments" : $ARGUMENTS ,
+                                                                            "has-standard-output" : $HAS_STANDARD_OUTPUT ,
+                                                                            "index" : $INDEX ,
+                                                                            "producer" : $PRODUCER ,
+                                                                            "stage" : $STAGE ,
+                                                                            "standard-input" : ( if $HAS_STANDARD_INPUT then $STANDARD_INPUT else null end ) ,
+                                                                            "invocations" : $INVOCATIONS ,
+                                                                            "observed" :
+                                                                                {
+                                                                                    "standard-error" : $OBSERVED_STANDARD_ERROR ,
+                                                                                    "standard-output" : $OBSERVED_STANDARD_OUTPUT ,
+                                                                                    "status" : $OBSERVED_STATUS
+                                                                                }
+                                                                        }' >> "$DIRECTORY/unique/$INDEX/flag.jsonl"
+                                                                    printf '%s' "$OBSERVED_STANDARD_ERROR" >&2
+                                                                    printf '%s' "$OBSERVED_STANDARD_OUTPUT"
                                                                 fi
                                                             '' ;
                                                     } ;
@@ -635,7 +704,12 @@
                                                                                             errors =
                                                                                                 {
                                                                                                     arguments = lib.mkOption { type = lib.types.ints.between 210 232 ; } ;
+                                                                                                    expected-standard-error = lib.mkOption { type = lib.types.ints.between 95 117 ; } ;
+                                                                                                    expected-status = lib.mkOption { type = lib.types.ints.between 164 186 ; } ;
                                                                                                     invocations = lib.mkOption { type = lib.types.ints.between 233 255 ; } ;
+                                                                                                    length = lib.mkOption { type = lib.types.ints.between 72 94 ; } ;
+                                                                                                    observed-standard-error = lib.mkOption { type = lib.types.ints.between 1 25 ; } ;
+                                                                                                    observed-standard-output = lib.mkOption { type = lib.types.ints.between 26 48 ; } ;
                                                                                                     standard-error = lib.mkOption { type = lib.types.ints.between 187 209 ; } ;
                                                                                                 } ;
                                                                                             invocations =
