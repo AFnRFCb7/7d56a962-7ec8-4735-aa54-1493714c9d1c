@@ -116,7 +116,19 @@
                                                 {
                                                     arguments = lib.mkOption { type = lib.types.listOf lib.types.str ; } ;
                                                     mode = lib.mkOption { default = true ; type = lib.types.nullOr lib.types.bool ; } ;
-                                                    standard-error = lib.mkOption { type = lib.types.str ; } ;
+                                                    standard-error =
+                                                        lib.mkOption
+                                                            {
+                                                                type =
+                                                                    lib.types.addCheck
+                                                                    lib.types.anything
+                                                                    (
+                                                                        standard-error :
+                                                                            let
+                                                                                eval = builtins.tryEval ( builtins.deepSeq ( builtins.toJSON standard-error ) true ) ;
+                                                                                in eval.success
+                                                                    ) ;
+                                                            } ;
                                                     standard-input = lib.mkOption { type = lib.types.nullOr lib.types.str ; } ;
                                                 } ;
                                             output = lib.mkOption { readOnly = true ; type = lib.types.package ; } ;
@@ -179,7 +191,19 @@
                                                                                                                     options =
                                                                                                                         {
                                                                                                                             arguments = lib.mkOption { type = lib.types.listOf lib.types.str ; } ;
-                                                                                                                            standard-error = lib.mkOption { type = lib.types.str ; } ;
+                                                                                                                            standard-error =
+                                                                                                                                lib.mkOption
+                                                                                                                                    {
+                                                                                                                                        type =
+                                                                                                                                            lib.types.addCheck
+                                                                                                                                            lib.types.anything
+                                                                                                                                            (
+                                                                                                                                                standard-error :
+                                                                                                                                                    let
+                                                                                                                                                        eval = builtins.tryEval ( builtins.deepSeq ( builtins.toJSON standard-error ) true ) ;
+                                                                                                                                                        in eval.success
+                                                                                                                                            ) ;
+                                                                                                                                    } ;
                                                                                                                             standard-input = lib.mkOption { type = lib.types.nullOr lib.types.str ; } ;
                                                                                                                         } ;
                                                                                                                 } ;
@@ -248,7 +272,7 @@
                                                                                             {
                                                                                                 arguments = [ "2414547739794287" "1471268797685419" ] ;
                                                                                                 mode = true ;
-                                                                                                standard-error = builtins.toJSON { arguments = [ "2414547739794287" "1471268797685419" ] ; standard-input = "1944477394464994" ; } ;
+                                                                                                standard-error = { arguments = [ "2414547739794287" "1471268797685419" ] ; standard-input = "1944477394464994" ; } ;
                                                                                                 standard-input = "1944477394464994" ;
                                                                                             } ;
                                                                                     }
@@ -278,7 +302,7 @@
                                                                                             {
                                                                                                 arguments = [ "6541338239164389" "6248147861196952" ] ;
                                                                                                 mode = true ;
-                                                                                                standard-error = builtins.toJSON { arguments = [ "6541338239164389" "6248147861196952" ] ; standard-input = "1197846913783454" ; } ;
+                                                                                                standard-error = { arguments = [ "6541338239164389" "6248147861196952" ] ; standard-input = "1197846913783454" ; } ;
                                                                                                 standard-input = "1197846913783454" ;
                                                                                             } ;
                                                                                     }
@@ -308,7 +332,7 @@
                                                                                             {
                                                                                                 arguments = [ "7635925473192647" "1581886561782891" ] ;
                                                                                                 mode = false ;
-                                                                                                standard-error = builtins.toJSON { arguments = [ "5216284846931137" "7223376629928364" ] ; } ;
+                                                                                                standard-error = { arguments = [ "5216284846931137" "7223376629928364" ] ; } ;
                                                                                                 standard-input = "8622447986992929" ;
                                                                                             } ;
                                                                                     }
@@ -347,7 +371,7 @@
                                                                                             {
                                                                                                 arguments = [ "6715217338915877" "6625568541898981" ] ;
                                                                                                 mode = false ;
-                                                                                                standard-error = builtins.toJSON { arguments = [ "8224687523435132" "6482614695292339" ] ; standard-input = "7983639688771259" ; } ;
+                                                                                                standard-error = { arguments = [ "8224687523435132" "6482614695292339" ] ; standard-input = "7983639688771259" ; } ;
                                                                                                 standard-input = null ;
                                                                                             } ;
                                                                                     }
@@ -386,7 +410,7 @@
                                                                                             {
                                                                                                 arguments = [ "3268182464231623" "7235655536541688" ] ;
                                                                                                 mode = false ;
-                                                                                                standard-error = builtins.toJSON { arguments = [ "7769365162772387" "1132583834751227" ] ; standard-input = "2437774715659432" ; } ;
+                                                                                                standard-error = { arguments = [ "7769365162772387" "1132583834751227" ] ; standard-input = "2437774715659432" ; } ;
                                                                                                 standard-input = "5459936714974857" ;
                                                                                             } ;
                                                                                     }
@@ -445,7 +469,7 @@
                                                                 ARGUMENTS_EXIT_CODE = builtins.toString config.inputs.check.errors.arguments ;
                                                                 DIRECTORY = config.inputs.check.directory ;
                                                                 INVOCATIONS_EXIT_CODE = builtins.toString config.inputs.check.errors.invocations ;
-                                                                INVOCATIONS_FILE = builtins.toFile "invocations.json" ( builtins.toJSON ( builtins.map ( invocation :  invocation // { standard-error = builtins.fromJSON invocation.standard-error ; standard-output = "" ; status = config.inputs.errors.planned ; } ) config.inputs.check.invocations ) ) ;
+                                                                INVOCATIONS_FILE = builtins.toFile "invocations.json" ( builtins.toJSON ( builtins.map ( invocation :  invocation // { standard-error = invocation.standard-error ; standard-output = "" ; status = config.inputs.errors.planned ; } ) config.inputs.check.invocations ) ) ;
                                                                 PRODUCER = producer ;
                                                                 STANDARD_ERROR_EXIT_CODE = builtins.toString config.inputs.check.errors.standard-error ;
                                                             } ;
@@ -625,7 +649,19 @@
                                                                                                                             options =
                                                                                                                                 {
                                                                                                                                     arguments = lib.mkOption { type = lib.types.listOf lib.types.str ; } ;
-                                                                                                                                    standard-error = lib.mkOption { type = lib.types.str ; } ;
+                                                                                                                                    standard-error =
+                                                                                                                                        lib.mkOption
+                                                                                                                                            {
+                                                                                                                                                type =
+                                                                                                                                                    lib.types.addCheck
+                                                                                                                                                    lib.types.anything
+                                                                                                                                                    (
+                                                                                                                                                        standard-error :
+                                                                                                                                                            let
+                                                                                                                                                                eval = builtins.tryEval ( builtins.deepSeq ( builtins.toJSON standard-error ) true ) ;
+                                                                                                                                                                in eval.success
+                                                                                                                                                    ) ;
+                                                                                                                                            } ;
                                                                                                                                     standard-input = lib.mkOption { type = lib.types.nullOr lib.types.str ; } ;
                                                                                                                                 } ;
                                                                                                                         } ;
