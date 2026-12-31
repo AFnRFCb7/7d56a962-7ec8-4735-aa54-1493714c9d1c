@@ -476,7 +476,7 @@
                                                                 EXPECTED_STANDARD_OUTPUT = "" ;
                                                                 EXPECTED_STATUS_EXIT_CODE = builtins.toString config.inputs.check.errors.expected-status ;
                                                                 INVOCATIONS_EXIT_CODE = builtins.toString config.inputs.check.errors.invocations ;
-                                                                INVOCATIONS_FILE = builtins.toFile "invocations.json" ( builtins.toJSON ( builtins.map ( invocation :  invocation // { standard-error = invocation.standard-error ; standard-output = "" ; status = config.inputs.errors.planned ; } ) config.inputs.check.invocations ) ) ;
+                                                                INVOCATIONS_FILE = builtins.toFile "invocations.json" ( builtins.toJSON ( builtins.map ( invocation :  invocation // { standard-error = invocation.standard-error ; status = config.inputs.errors.planned ; } ) config.inputs.check.invocations ) ) ;
                                                                 LENGTH_EXIT_CODE = builtins.toString config.inputs.check.errors.length ;
                                                                 OBSERVED_STANDARD_ERROR_EXIT_CODE = builtins.toString config.inputs.check.errors.observed-standard-error ;
                                                                 OBSERVED_STANDARD_OUTPUT_EXIT_CODE = builtins.toString config.inputs.check.errors.observed-standard-output ;
@@ -575,13 +575,30 @@
                                                                     ' > "$DIRECTORY/unique/$INDEX/invocations.json"
                                                                 if [[ -s "$DIRECTORY/unique/$INDEX/standard-output" ]]
                                                                 then
-                                                                    HAS_STANDARD_OUTPUT=true
                                                                     OBSERVED_STANDARD_OUTPUT="$( cat "$DIRECTORY/unique/$INDEX/standard-output" )" || exit "$OBSERVED_STANDARD_OUTPUT_EXIT_CODE"
-                                                                else
-                                                                    HAS_STANDARD_OUTPUT=false
-                                                                    OBSERVED_STANDARD_OUTPUT="$EXPECTED_STANDARD_OUTPUT"
+                                                                    readonly OBSERVED_STANDARD_OUTPUT
+                                                                    jq \
+                                                                        --null-input \
+                                                                        --sort-keys \
+                                                                        --argjson ARGUMENTS "$ARGUMENTS_JSON" \
+                                                                        --arg OBSERVED_STANDARD_OUTPUT "$OBSERVED_STANDARD_OUTPUT" \
+                                                                        --argjson OBSERVED_STATUS "$OBSERVED_STATUS" \
+                                                                        --arg PRODUCER "$PRODUCER" \
+                                                                        --arg STAGE main \
+                                                                        --arg "$STANDARD_INPUT" "$STANDARD_INPUT" \
+                                                                        '{
+                                                                            "arguments" : $ARGUMENTS ,
+                                                                            "index" : $INDEX ,
+                                                                            "producer" : $PRODUCER ,
+                                                                            "stage" : $STAGE ,
+                                                                            "standard-input" : ( if $HAS_STANDARD_INPUT then $STANDARD_INPUT else null end ) ,
+                                                                            "observed" :
+                                                                                {
+                                                                                    "standard-output" : $OBSERVED_STANDARD_OUTPUT ,
+                                                                                    "status" : $OBSERVED_STATUS
+                                                                                }
+                                                                        }' >> "$DIRECTORY/unique/$INDEX/flag.jsonl"
                                                                 fi
-                                                                readonly HAS_STANDARD_OUTPUT OBSERVED_STANDARD_OUTPUT
                                                                 LENGTH="$( jq --raw-output 'length' "$DIRECTORY/unique/$INDEX/invocations.json" )" || exit "$LENGTH_EXIT_CODE"
                                                                 readonly LENGTH
                                                                 if [[ "$LENGTH" == 1 ]]
@@ -590,20 +607,17 @@
                                                                     readonly EXPECTED_STANDARD_ERROR
                                                                     EXPECTED_STATUS="$( jq '.[0]["status"]' "$DIRECTORY/unique/$INDEX/invocations.json" )" || exit "$EXPECTED_STATUS_EXIT_CODE"
                                                                     readonly EXPECTED_STATUS
-                                                                    if [[ "$EXPECTED_STANDARD_ERROR" != "$OBSERVED_STANDARD_ERROR" ]] || [[ "$EXPECTED_STANDARD_OUTPUT" != "$OBSERVED_STANDARD_OUTPUT" ]] || [[ "$EXPECTED_STATUS" != "$OBSERVED_STATUS" ]] || [[ "$HAS_STANDARD_OUTPUT" == "true" ]]
+                                                                    if [[ "$EXPECTED_STANDARD_ERROR" != "$OBSERVED_STANDARD_ERROR" ]] || [[ "$EXPECTED_STATUS" != "$OBSERVED_STATUS" ]]
                                                                     then
                                                                         jq \
                                                                             --null-input \
                                                                             --sort-keys \
                                                                             --argjson ARGUMENTS "$ARGUMENTS_JSON" \
                                                                             --argjson EXPECTED_STANDARD_ERROR "$EXPECTED_STANDARD_ERROR" \
-                                                                            --arg EXPECTED_STANDARD_OUTPUT "$EXPECTED_STANDARD_OUTPUT" \
                                                                             --argjson EXPECTED_STATUS "$EXPECTED_STATUS" \
                                                                             --argjson HAS_STANDARD_INPUT "$HAS_STANDARD_INPUT" \
-                                                                            --argjson HAS_STANDARD_OUTPUT "$HAS_STANDARD_OUTPUT" \
                                                                             --argjson INDEX "$INDEX" \
                                                                             --argjson OBSERVED_STANDARD_ERROR "$OBSERVED_STANDARD_ERROR" \
-                                                                            --arg OBSERVED_STANDARD_OUTPUT "$OBSERVED_STANDARD_OUTPUT" \
                                                                             --argjson OBSERVED_STATUS "$OBSERVED_STATUS" \
                                                                             --arg PRODUCER "$PRODUCER" \
                                                                             --arg STAGE main \
@@ -618,13 +632,11 @@
                                                                                 "expected" :
                                                                                     {
                                                                                         "standard-error" : $EXPECTED_STANDARD_ERROR ,
-                                                                                        "standard-output" : $EXPECTED_STANDARD_OUTPUT ,
                                                                                         "status" : $EXPECTED_STATUS
                                                                                     } ,
                                                                                 "observed" :
                                                                                     {
                                                                                         "standard-error" : $OBSERVED_STANDARD_ERROR ,
-                                                                                        "standard-output" : $OBSERVED_STANDARD_OUTPUT ,
                                                                                         "status" : $OBSERVED_STATUS
                                                                                     }
                                                                             }' >> "$DIRECTORY/unique/$INDEX/flag.jsonl"
@@ -641,7 +653,6 @@
                                                                         --argjson INDEX "$INDEX" \
                                                                         --argjson INVOCATIONS "$INVOCATIONS" \
                                                                         --argjson OBSERVED_STANDARD_ERROR "$OBSERVED_STANDARD_ERROR" \
-                                                                        --arg OBSERVED_STANDARD_OUTPUT "$OBSERVED_STANDARD_OUTPUT" \
                                                                         --argjson OBSERVED_STATUS "$OBSERVED_STATUS" \
                                                                         --arg PRODUCER "$PRODUCER" \
                                                                         --arg STAGE main \
