@@ -215,6 +215,7 @@
                                                             object =
                                                                 lib.mkOption
                                                                     {
+                                                                        default = false ;
                                                                         type =
                                                                             lib.types.addCheck
                                                                                 lib.types.anything
