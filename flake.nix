@@ -859,6 +859,7 @@
                                                                                 {
                                                                                     check = null ;
                                                                                     errors = config.inputs.errors ;
+                                                                                    object = config.inputs.object ;
                                                                                     packages = config.inputs.packages ;
                                                                                 } ;
                                                                         }
